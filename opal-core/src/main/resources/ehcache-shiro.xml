@@ -8,7 +8,12 @@
   ~ You should have received a copy of the GNU General Public License
   ~ along with this program.  If not, see <http://www.gnu.org/licenses/>.
   -->
-<config xmlns='http://www.ehcache.org/v3'>
+<config xmlns='http://www.ehcache.org/v3' xmlns:jsr107='http://www.ehcache.org/v3/jsr107'>
+
+  <!-- caches Shiro creates on the fly (realm authorization caches) are bounded and expire -->
+  <service>
+    <jsr107:defaults default-template="defaultCacheConfiguration"/>
+  </service>
 
   <persistence directory="${OPAL_HOME}/work/ehcache"/>
 

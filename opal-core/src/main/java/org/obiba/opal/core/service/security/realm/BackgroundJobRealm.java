@@ -61,6 +61,11 @@ public class BackgroundJobRealm extends AuthorizingRealm {
     private SystemPrincipal() {
     }
 
+    // the authorization cache stores serialized copies of its keys: keep them equal to INSTANCE
+    private Object readResolve() {
+      return INSTANCE;
+    }
+
     @Override
     public String toString() {
       return "opal/system";
