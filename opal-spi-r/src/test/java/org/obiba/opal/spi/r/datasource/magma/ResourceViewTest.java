@@ -17,6 +17,8 @@ import org.obiba.opal.spi.r.resource.IRTabularResourceConnector;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.easymock.EasyMock.*;
 import static org.fest.assertions.api.Assertions.assertThat;
@@ -60,6 +62,48 @@ public class ResourceViewTest {
     view.initialise();
     view.dispose();
     tasks.get(0).run();
+    assertThat(view.getStatus()).isEqualTo(ValueTableStatus.CLOSED);
+  }
+
+  @Test
+  public void test_readers_not_blocked_and_dispose_while_initialising() throws Exception {
+    CountDownLatch evaluating = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    IRTabularResourceConnector connector = createNiceMock(IRTabularResourceConnector.class);
+    connector.initialise();
+    expectLastCall().andAnswer(() -> {
+      evaluating.countDown();
+      release.await();
+      return null;
+    });
+    connector.dispose();
+    expectLastCall().times(2); // by dispose, then by the initialisation that ended on a disposed view
+    // calls from two threads, one blocked in initialise
+    makeThreadSafe(connector, false);
+    replay(connector);
+    ResourceView view = new ResourceView();
+    view.setName("view");
+    view.setConnector(connector);
+    view.initialiseWith(task -> new Thread(task).start());
+    view.initialise();
+    assertThat(evaluating.await(5, TimeUnit.SECONDS)).isTrue();
+
+    // the resource is being evaluated: readers do not wait for it
+    assertThat(view.getVariableEntityCount()).isEqualTo(0);
+    assertThat(view.getVariables()).isEmpty();
+    view.dispose();
+    release.countDown();
+
+    long deadline = System.currentTimeMillis() + 5000;
+    while (System.currentTimeMillis() < deadline) {
+      try {
+        verify(connector);
+        break;
+      } catch (AssertionError e) {
+        Thread.sleep(20);
+      }
+    }
+    verify(connector);
     assertThat(view.getStatus()).isEqualTo(ValueTableStatus.CLOSED);
   }
 }

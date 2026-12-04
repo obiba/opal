@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import jakarta.annotation.Nullable;
 import java.util.*;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -71,7 +72,8 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
   private Value updated = DateTimeType.get().now();
 
   // the variables, mapping the columns
-  private Set<Variable> variables = new LinkedHashSet<>();
+  // replaced, never modified in place once the view is in use, as readers iterate it without locking
+  private volatile Set<Variable> variables = new LinkedHashSet<>();
 
   // whether the observed columns should always be mapped to a variable
   private boolean allColumns = true;
@@ -79,9 +81,9 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
   // the datasource to which this view is attached to
   private transient ViewAwareDatasource viewAwareDatasource;
 
-  private transient Set<VariableValueSource> variableValueSources;
+  private transient volatile Set<VariableValueSource> variableValueSources;
 
-  private transient boolean initialised = false;
+  private transient volatile boolean initialised = false;
 
   private transient IRTabularResourceConnector connector;
 
@@ -91,9 +93,12 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
 
   private transient Cache<String, Integer> entitiesCountCache;
 
-  private transient ValueTableStatus status;
+  private transient volatile ValueTableStatus status;
 
   private transient Executor initialiseExecutor;
+
+  // incremented by dispose: a background initialisation started before it does not publish its result
+  private transient volatile long generation;
 
   public ResourceView() {
   }
@@ -179,35 +184,65 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
       status = ValueTableStatus.LOADING;
       // reading the view meanwhile does not initialise it on the reader's thread
       initialised = true;
-      executor.execute(this::initialiseIfStillLoading);
-      return;
-    }
-    if (ValueTableStatus.LOADING.equals(status)) return;
+      long gen = generation;
+      try {
+        executor.execute(() -> initialiseInBackground(gen));
+        return;
+      } catch (RejectedExecutionException e) {
+        log.warn("Resource view '{}' background init rejected, initialising now", name);
+      }
+    } else if (ValueTableStatus.LOADING.equals(status)) return;
     status = ValueTableStatus.LOADING;
     doInitialise();
   }
 
-  private synchronized void initialiseIfStillLoading() {
-    // disposed, or initialised again, while it was waiting
-    if (ValueTableStatus.LOADING.equals(status)) doInitialise();
+  /**
+   * Evaluates the resource without holding the view's lock, so that readers are not blocked meanwhile (they see a
+   * LOADING view), and publishes the outcome only if the view was not disposed in the meantime.
+   */
+  private void initialiseInBackground(long gen) {
+    if (gen != generation) return;
+    Exception error = null;
+    try {
+      doInitialiseResource();
+    } catch (Exception e) {
+      error = e;
+    }
+    synchronized (this) {
+      if (gen != generation) {
+        // disposed meanwhile: close what this run may have opened, unless the view was initialised again since
+        if (ValueTableStatus.CLOSED.equals(status)) Disposables.silentlyDispose(connector);
+        return;
+      }
+      if (error == null) status = ValueTableStatus.READY;
+      else onInitialiseError(error);
+    }
   }
 
   private void doInitialise() {
     try {
-      Initialisables.initialise(connector);
-      initialiseIdColumn();
-      initialiseVariables();
+      doInitialiseResource();
       initialised = true;
       status = ValueTableStatus.READY;
     } catch (Exception e) {
-      initialised = true;
-      status = ValueTableStatus.ERROR;
-      if (log.isDebugEnabled())
-        log.error("Resource view '{}' init failed", name, e);
-      else
-        log.warn("Resource view '{}' init failed: {}", name, e.getMessage());
-      // TODO throw e ?
+      onInitialiseError(e);
     }
+  }
+
+  private void doInitialiseResource() {
+    Initialisables.initialise(connector);
+    initialiseIdColumn();
+    initialiseVariables();
+  }
+
+  private void onInitialiseError(Exception e) {
+    initialised = true;
+    status = ValueTableStatus.ERROR;
+    if (log.isDebugEnabled())
+      log.error("Resource view '{}' init failed", name, e);
+    else
+      log.warn("Resource view '{}' init failed: {}", name, e.getMessage());
+    // TODO throw e ?
   }
 
   @Override
@@ -443,6 +478,9 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
 
   @Override
   public ValueTableWriter.VariableWriter createVariableWriter() {
+    // the background initialisation would overwrite the variables, and the value sources are not there yet
+    if (ValueTableStatus.LOADING.equals(status) || variableValueSources == null)
+      throw new MagmaRuntimeException("Resource view '" + name + "' is not ready, its variables cannot be modified");
     return new ResourceVariableWriter();
   }
 
@@ -506,6 +544,7 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
 
   private void initialiseVariables() {
     boolean multilines = isMultilines();
+    Set<Variable> variables = new LinkedHashSet<>(this.variables);
     if (variables.isEmpty()) {
       connector.getColumns().stream()
           .filter(column -> !idColumn.equals(column.getName()))
@@ -528,7 +567,7 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
     Map<String, TabularResourceConnector.Column> columnByName = connector.getColumns().stream()
         .collect(Collectors.toMap(TabularResourceConnector.Column::getName, Function.identity()));
 
-    variableValueSources = variables.stream()
+    Set<VariableValueSource> variableValueSources = variables.stream()
         .map(var -> new ResourceVariableValueSource(var, columnByName.get(getColumnName(var)), this))
         .collect(Collectors.toSet());
     for (VariableValueSource vvs : variableValueSources) {
@@ -538,10 +577,13 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
         log.debug("Error while initialising the Resource view variable", ignored);
       }
     }
+    this.variables = variables;
+    this.variableValueSources = variableValueSources;
   }
 
   @Override
-  public void dispose() {
+  public synchronized void dispose() {
+    generation++;
     status = ValueTableStatus.CLOSED;
     initialised = false;
     if (entitiesCache != null) {

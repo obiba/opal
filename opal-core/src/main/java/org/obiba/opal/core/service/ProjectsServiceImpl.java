@@ -46,10 +46,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.obiba.opal.core.cfg.OpalViewPersistenceStrategy;
 
 import static com.google.common.base.Strings.nullToEmpty;
 
@@ -84,7 +82,7 @@ public class ProjectsServiceImpl implements ProjectService {
 
   private final DatasourceLoaderService datasourceLoaderService;
 
-  private final ExecutorService viewsInitialiser = Executors.newSingleThreadExecutor();
+  private final OpalViewPersistenceStrategy viewPersistenceStrategy;
 
   private final AtomicBoolean viewsScanQueued = new AtomicBoolean();
 
@@ -98,7 +96,8 @@ public class ProjectsServiceImpl implements ProjectService {
                              ViewManager viewManager,
                              TransactionTemplate transactionTemplate,
                              EventBus eventBus, ResourceReferenceService resourceReferenceService,
-                             ProjectsState projectsState, DatasourceLoaderService datasourceLoaderService) {
+                             ProjectsState projectsState, DatasourceLoaderService datasourceLoaderService,
+                             OpalViewPersistenceStrategy viewPersistenceStrategy) {
     this.opalFileSystemService = opalFileSystemService;
     this.projectRepository = projectRepository;
     this.databaseRegistry = databaseRegistry;
@@ -111,6 +110,7 @@ public class ProjectsServiceImpl implements ProjectService {
     this.resourceReferenceService = resourceReferenceService;
     this.projectsState = projectsState;
     this.datasourceLoaderService = datasourceLoaderService;
+    this.viewPersistenceStrategy = viewPersistenceStrategy;
   }
 
   @Override
@@ -120,7 +120,7 @@ public class ProjectsServiceImpl implements ProjectService {
 
   @Override
   public void stop() {
-    viewsInitialiser.shutdownNow();
+
   }
 
   @Override
@@ -457,12 +457,16 @@ public class ProjectsServiceImpl implements ProjectService {
     // posted by several threads at startup: a scan that has not started yet will see these providers as well
     if (!viewsScanQueued.compareAndSet(false, true)) return;
     log.info("Resource providers ready, scanning for views to initialise...");
-    Callable<Object> callable = getSubject().associateWith(() -> {
+    try {
+      // after the resource views being initialised: one that fails meanwhile is in error when the scan runs
+      viewPersistenceStrategy.executeAfterResourceViews(getSubject().associateWith(() -> {
+        viewsScanQueued.set(false);
+        initViewsInError();
+      }));
+    } catch (RuntimeException e) {
       viewsScanQueued.set(false);
-      initViewsInError();
-      return null;
-    });
-    viewsInitialiser.submit(callable);
+      throw e;
+    }
   }
 
   //

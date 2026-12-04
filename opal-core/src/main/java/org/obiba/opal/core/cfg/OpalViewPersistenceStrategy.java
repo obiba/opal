@@ -15,6 +15,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.thoughtworks.xstream.XStream;
 import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.subject.Subject;
 import org.obiba.core.util.FileUtil;
 import org.obiba.core.util.StreamUtil;
 import org.obiba.git.command.DeleteFilesCommand;
@@ -124,11 +125,13 @@ public class OpalViewPersistenceStrategy implements ViewPersistenceStrategy {
     ImmutableSet.Builder<ValueView> builder = ImmutableSet.builder();
     List<String> viewNames = Lists.newArrayList();
     if (datasourceRepo.exists()) {
+      // the deferred initialisations run as the reader of the views, not as whoever first touches a view
+      Subject subject = SecurityUtils.getSubject();
       for (ValueView view : readGitViews(datasourceRepo)) {
         setConnector(view);
         if (view instanceof ResourceView resView) {
           // evaluating a resource can be slow: the datasource being loaded, and the next ones, do not wait for it
-          resView.initialiseWith(task -> resourceViewInitialiser.execute(SecurityUtils.getSubject().associateWith(task)));
+          resView.initialiseWith(task -> resourceViewInitialiser.execute(subject.associateWith(task)));
         }
         builder.add(view);
         viewNames.add(view.getName());
@@ -167,6 +170,13 @@ public class OpalViewPersistenceStrategy implements ViewPersistenceStrategy {
     if (noLegacy) {
       legacyViews.removeViews();
     }
+  }
+
+  /**
+   * Runs the task once the resource view initialisations queued so far are done.
+   */
+  public void executeAfterResourceViews(Runnable task) {
+    resourceViewInitialiser.execute(task);
   }
 
   @Override
