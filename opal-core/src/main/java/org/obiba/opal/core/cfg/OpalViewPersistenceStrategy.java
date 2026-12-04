@@ -14,6 +14,7 @@ import com.google.common.base.Charsets;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.thoughtworks.xstream.XStream;
+import org.apache.shiro.SecurityUtils;
 import org.obiba.core.util.FileUtil;
 import org.obiba.core.util.StreamUtil;
 import org.obiba.git.command.DeleteFilesCommand;
@@ -40,6 +41,8 @@ import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 import java.io.*;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -52,6 +55,13 @@ public class OpalViewPersistenceStrategy implements ViewPersistenceStrategy {
   private GitCommandHandler gitCommandHandler;
 
   private TabularResourceConnectorFactory tabularResourceConnectorFactory;
+
+  // ponytail: one thread, a slow resource delays the other resource views (not the tables); a pool if that matters
+  private final ExecutorService resourceViewInitialiser = Executors.newSingleThreadExecutor(runnable -> {
+    Thread thread = new Thread(runnable, "Resource View Initialiser");
+    thread.setDaemon(true);
+    return thread;
+  });
 
   @Autowired
   public void setGitCommandHandler(GitCommandHandler gitCommandHandler) {
@@ -116,6 +126,10 @@ public class OpalViewPersistenceStrategy implements ViewPersistenceStrategy {
     if (datasourceRepo.exists()) {
       for (ValueView view : readGitViews(datasourceRepo)) {
         setConnector(view);
+        if (view instanceof ResourceView resView) {
+          // evaluating a resource can be slow: the datasource being loaded, and the next ones, do not wait for it
+          resView.initialiseWith(task -> resourceViewInitialiser.execute(SecurityUtils.getSubject().associateWith(task)));
+        }
         builder.add(view);
         viewNames.add(view.getName());
       }
@@ -157,7 +171,7 @@ public class OpalViewPersistenceStrategy implements ViewPersistenceStrategy {
 
   @Override
   public void dispose() {
-
+    resourceViewInitialiser.shutdownNow();
   }
 
   @Override

@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.annotation.Nullable;
 import java.util.*;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -91,6 +92,8 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
   private transient Cache<String, Integer> entitiesCountCache;
 
   private transient ValueTableStatus status;
+
+  private transient Executor initialiseExecutor;
 
   public ResourceView() {
   }
@@ -160,10 +163,36 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
     this.variables.addAll(variables);
   }
 
+  /**
+   * The next initialisation is done by the executor: the view is LOADING meanwhile, so that the datasource it belongs
+   * to does not wait for its resource to be evaluated.
+   */
+  public void initialiseWith(Executor executor) {
+    this.initialiseExecutor = executor;
+  }
+
   @Override
   public synchronized void initialise() {
+    if (initialiseExecutor != null) {
+      Executor executor = initialiseExecutor;
+      initialiseExecutor = null;
+      status = ValueTableStatus.LOADING;
+      // reading the view meanwhile does not initialise it on the reader's thread
+      initialised = true;
+      executor.execute(this::initialiseIfStillLoading);
+      return;
+    }
     if (ValueTableStatus.LOADING.equals(status)) return;
     status = ValueTableStatus.LOADING;
+    doInitialise();
+  }
+
+  private synchronized void initialiseIfStillLoading() {
+    // disposed, or initialised again, while it was waiting
+    if (ValueTableStatus.LOADING.equals(status)) doInitialise();
+  }
+
+  private void doInitialise() {
     try {
       Initialisables.initialise(connector);
       initialiseIdColumn();
@@ -396,7 +425,7 @@ public class ResourceView implements ValueView, TibbleTable, Initialisable, Disp
   @Override
   public VariableValueSource getVariableValueSource(String variableName) throws NoSuchVariableException {
     ensureInitialised();
-    if (!initialised) {
+    if (variableValueSources == null) {
       throw new IllegalStateException("Resource view not initialized.");
     }
     for (VariableValueSource variableValueSource : variableValueSources) {

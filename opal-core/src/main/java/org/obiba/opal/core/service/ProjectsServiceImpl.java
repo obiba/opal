@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.google.common.base.Strings.nullToEmpty;
 
@@ -83,6 +84,10 @@ public class ProjectsServiceImpl implements ProjectService {
 
   private final DatasourceLoaderService datasourceLoaderService;
 
+  private final ExecutorService viewsInitialiser = Executors.newSingleThreadExecutor();
+
+  private final AtomicBoolean viewsScanQueued = new AtomicBoolean();
+
   @Autowired
   public ProjectsServiceImpl(OpalFileSystemService opalFileSystemService,
                              ProjectRepository projectRepository,
@@ -115,6 +120,7 @@ public class ProjectsServiceImpl implements ProjectService {
 
   @Override
   public void stop() {
+    viewsInitialiser.shutdownNow();
   }
 
   @Override
@@ -447,14 +453,16 @@ public class ProjectsServiceImpl implements ProjectService {
   }
 
   @Subscribe
-  public synchronized void onResourceProvidersServiceStarted(ResourceProvidersServiceStartedEvent event) {
+  public void onResourceProvidersServiceStarted(ResourceProvidersServiceStartedEvent event) {
+    // posted by several threads at startup: a scan that has not started yet will see these providers as well
+    if (!viewsScanQueued.compareAndSet(false, true)) return;
     log.info("Resource providers ready, scanning for views to initialise...");
     Callable<Object> callable = getSubject().associateWith(() -> {
+      viewsScanQueued.set(false);
       initViewsInError();
       return null;
     });
-    ExecutorService executorService = Executors.newSingleThreadExecutor();
-    executorService.submit(callable);
+    viewsInitialiser.submit(callable);
   }
 
   //
