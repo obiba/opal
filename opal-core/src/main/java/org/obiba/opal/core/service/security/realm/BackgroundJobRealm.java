@@ -61,9 +61,19 @@ public class BackgroundJobRealm extends AuthorizingRealm {
     private SystemPrincipal() {
     }
 
-    // the authorization cache stores serialized copies of its keys: keep them equal to INSTANCE
+    // the authorization cache stores copies of the principals: a copy must stay the same principal
     private Object readResolve() {
       return INSTANCE;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+      return obj instanceof SystemPrincipal;
+    }
+
+    @Override
+    public int hashCode() {
+      return SystemPrincipal.class.getName().hashCode();
     }
 
     @Override
