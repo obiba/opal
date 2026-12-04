@@ -10,7 +10,7 @@
   -->
 <config xmlns='http://www.ehcache.org/v3' xmlns:jsr107='http://www.ehcache.org/v3/jsr107'>
 
-  <!-- caches Shiro creates on the fly (realm authorization caches) are bounded and expire -->
+  <!-- caches not declared below, such as the realm authorization caches, are bounded by this template -->
   <service>
     <jsr107:defaults default-template="defaultCacheConfiguration"/>
   </service>
