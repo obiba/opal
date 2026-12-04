@@ -13,6 +13,7 @@ package org.obiba.opal.core.service;
 import com.google.common.eventbus.EventBus;
 import org.easymock.EasyMock;
 import org.junit.Test;
+import org.obiba.opal.core.cfg.OpalViewPersistenceStrategy;
 import org.obiba.magma.Datasource;
 import org.obiba.magma.MagmaEngine;
 import org.obiba.magma.SocketFactoryProvider;
@@ -362,7 +363,8 @@ public class ProjectsServiceImplTest extends AbstractConfigDbTest {
                                          DatasourceLoaderService datasourceLoaderService) {
       return new ProjectsServiceImpl(opalFileSystemService, projectRepository, databaseRegistry, projectDatabaseService,
           projectsKeyStoreService, identifiersTableService, viewManager, transactionTemplate, eventBus,
-          resourceReferenceService, projectsState, datasourceLoaderService);
+          resourceReferenceService, projectsState, datasourceLoaderService,
+          EasyMock.createNiceMock(OpalViewPersistenceStrategy.class));
     }
 
     @Bean
