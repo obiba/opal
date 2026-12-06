@@ -218,7 +218,8 @@
             <div v-if="datasourceStore.tableCountsLoading" class="text-center q-pa-md">
               <q-spinner-dots size="lg" color="primary" />
             </div>
-            <div v-else-if="datasourceStore.table.valueSetCount === 0">
+            <!-- an empty table still shows the values table to those who can add some -->
+            <div v-else-if="datasourceStore.table.valueSetCount === 0 && !canEditValues">
               <div class="q-mb-md box-info">
                 <q-icon name="error" size="1.2rem" />
                 <span class="on-right">
@@ -328,6 +329,7 @@ const canAnalyseValidate = computed(() => projectsStore.perms.analyses?.canRead(
 const canUpdate = computed(() => datasourceStore.perms.table?.canUpdate());
 const canDelete = computed(() => datasourceStore.perms.table?.canDelete());
 const canReadValues = computed(() => datasourceStore.perms.tableValueSets?.canRead());
+const canEditValues = computed(() => !isView.value && !!datasourceStore.perms.tableValueSets?.canDelete());
 const canReadPermissions = computed(() => datasourceStore.perms.tablePermissions?.canRead());
 const readOnlyPermissions = computed(() => !datasourceStore.perms.tablePermissions?.canCreate());
 

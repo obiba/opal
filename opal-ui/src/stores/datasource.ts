@@ -1,6 +1,15 @@
 import { defineStore } from 'pinia';
 import { api, baseUrl, u } from 'src/boot/api';
-import type { DatasourceDto, TableDto, ViewDto, VariableDto, AttributeDto, ResourceViewDto } from 'src/models/Magma';
+import type {
+  DatasourceDto,
+  TableDto,
+  ViewDto,
+  VariableDto,
+  AttributeDto,
+  ResourceViewDto,
+  ValueSetsDto,
+  ValueSetsDto_ValueDto,
+} from 'src/models/Magma';
 import { Perms } from 'src/utils/authz';
 import { splitRef } from 'src/utils/magma';
 import { notifyError } from 'src/utils/notify';
@@ -444,6 +453,29 @@ export const useDatasourceStore = defineStore('datasource', () => {
       });
   }
 
+  // create: fails with a conflict if the value set already exists
+  function saveValueSet(identifier: string, variables: string[], values: ValueSetsDto_ValueDto[], create: boolean) {
+    const dto: ValueSetsDto = {
+      entityType: table.value.entityType,
+      variables,
+      valueSets: [{ identifier, values }],
+    };
+    return api.post(u`/datasource/${datasource.value.name}/table/${table.value.name}/valueSet`, dto, {
+      params: { create },
+    });
+  }
+
+  function deleteValueSets(identifiers: string[]) {
+    // without identifiers, the server deletes all the value sets of the table
+    if (identifiers.length === 0) return Promise.reject(new Error('No value sets to delete'));
+    return api.delete(u`/datasource/${datasource.value.name}/table/${table.value.name}/valueSets`, {
+      params: { id: identifiers },
+      paramsSerializer: {
+        indexes: null, // no brackets at all
+      },
+    });
+  }
+
   function loadVariableSummary(localVar: VariableDto | undefined, fullIfCached: boolean, limit: number | undefined) {
     if (!localVar?.parentLink) return Promise.reject('No variable');
     const link = localVar
@@ -754,6 +786,8 @@ export const useDatasourceStore = defineStore('datasource', () => {
     getViewDestinations,
     downloadView,
     loadValueSets,
+    saveValueSet,
+    deleteValueSets,
     loadTableVariable,
     loadVariableSummary,
     addVariable,
