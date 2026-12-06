@@ -9,6 +9,7 @@
  */
 package org.obiba.opal.web.magma;
 
+import com.google.common.base.Strings;
 import org.obiba.magma.*;
 import org.obiba.magma.ValueTableWriter.ValueSetWriter;
 import org.obiba.magma.support.StaticDatasource;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
 @Component("tableResource")
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -147,8 +149,26 @@ public class TableResourceImpl extends AbstractValueTableResource implements Tab
 
   @Override
   public Response updateValueSet(ValueSetsDto valueSetsDto, String unitName, boolean generateIds,
-                                 boolean ignoreUnknownIds) throws IOException, InterruptedException {
+                                 boolean ignoreUnknownIds, boolean create) throws IOException, InterruptedException {
     ValueTable vt = getValueTable();
+    if (vt.isView()) {
+      return Response.status(BAD_REQUEST)
+          .entity(ClientErrorDtos.getErrorMessage(BAD_REQUEST, "CannotWriteToView", vt.getName()).build()).build();
+    }
+    if (create) {
+      // the identifiers of a unit are not the ones of the table, they cannot be checked
+      if (!Strings.isNullOrEmpty(unitName)) {
+        return Response.status(BAD_REQUEST)
+            .entity(ClientErrorDtos.getErrorMessage(BAD_REQUEST, "CannotCreateValueSetInUnit", unitName).build()).build();
+      }
+      for (ValueSetsDto.ValueSetDto valueSetDto : valueSetsDto.getValueSetsList()) {
+        if (vt.hasValueSet(new VariableEntityBean(vt.getEntityType(), valueSetDto.getIdentifier()))) {
+          return Response.status(CONFLICT)
+              .entity(ClientErrorDtos.getErrorMessage(CONFLICT, "ValueSetAlreadyExists", valueSetDto.getIdentifier()).build())
+              .build();
+        }
+      }
+    }
     try {
       if (dataImportService == null) {
         writeValueSets(vt.getDatasource().createWriter(vt.getName(), valueSetsDto.getEntityType()), valueSetsDto);

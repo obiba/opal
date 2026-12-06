@@ -115,6 +115,7 @@ public interface TableResource {
    * @param unitName optional functional unit name
    * @param generateIds ignored if unit name is not specified, otherwise operation will fail if no entity can be found
    * in the given unit and creating a new entity is not allowed
+   * @param create if true, the operation fails when a value set already exists for any of the identifiers
    * @return
    * @throws IOException
    * @throws InterruptedException
@@ -124,13 +125,15 @@ public interface TableResource {
   @Operation(summary = "Update value set", description = "Update value set by importing data with optional entity generation")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Value set updated successfully", useReturnTypeSchema = true),
-    @ApiResponse(responseCode = "400", description = "Invalid data or parameters"),
+    @ApiResponse(responseCode = "400", description = "Invalid data or parameters, or the table is a view"),
+    @ApiResponse(responseCode = "409", description = "A value set already exists for one of the identifiers (when create is true)"),
     @ApiResponse(responseCode = "500", description = "Server error")
   })
   Response updateValueSet(Magma.ValueSetsDto valueSetsDto, //
       @QueryParam("unit") String unitName, //
       @QueryParam("generateIds") @DefaultValue("false") boolean generateIds, //
-      @QueryParam("ignoreUnknownIds") @DefaultValue("false") boolean ignoreUnknownIds)
+      @QueryParam("ignoreUnknownIds") @DefaultValue("false") boolean ignoreUnknownIds, //
+      @QueryParam("create") @DefaultValue("false") boolean create)
       throws IOException, InterruptedException;
 
   /**

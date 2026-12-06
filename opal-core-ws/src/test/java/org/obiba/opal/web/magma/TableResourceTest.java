@@ -29,6 +29,7 @@ import org.obiba.magma.ValueTable;
 import org.obiba.magma.ValueTableWriter;
 import org.obiba.magma.ValueTableWriter.VariableWriter;
 import org.obiba.magma.Variable;
+import org.obiba.magma.support.VariableEntityBean;
 import org.obiba.opal.core.cfg.OpalViewManager;
 import org.obiba.opal.web.model.Magma;
 import org.obiba.opal.web.model.Magma.VariableDto;
@@ -265,6 +266,41 @@ public class TableResourceTest extends AbstractMagmaResourceTest {
         assertThat("fran\u00e7ais").isEqualTo(localeDto.getDisplay());
       }
     }
+  }
+
+  @Test
+  public void testUpdateValueSet_Create() throws Exception {
+    ValueTable table = mock(ValueTable.class);
+    Datasource datasource = mock(Datasource.class);
+    ValueTableWriter writer = mock(ValueTableWriter.class);
+    when(table.getName()).thenReturn("T");
+    when(table.getEntityType()).thenReturn(PARTICIPANT);
+    when(table.getDatasource()).thenReturn(datasource);
+    when(table.hasValueSet(new VariableEntityBean(PARTICIPANT, "1"))).thenReturn(true);
+    when(datasource.createWriter("T", PARTICIPANT)).thenReturn(writer);
+    when(writer.writeValueSet(any())).thenReturn(mock(ValueTableWriter.ValueSetWriter.class));
+    TableResource resource = createResource(table, null);
+
+    // existing identifier: rejected, nothing written
+    assertThat(resource.updateValueSet(valueSets("2", "1"), null, false, false, true).getStatus()).isEqualTo(409);
+    verify(datasource, times(0)).createWriter(any(), any());
+    // identifiers of a unit cannot be checked
+    assertThat(resource.updateValueSet(valueSets("2"), "unit", false, false, true).getStatus()).isEqualTo(400);
+    // new identifier: written
+    assertThat(resource.updateValueSet(valueSets("2"), null, false, false, true).getStatus()).isEqualTo(200);
+    // existing identifier, not in create mode: written
+    assertThat(resource.updateValueSet(valueSets("1"), null, false, false, false).getStatus()).isEqualTo(200);
+    verify(datasource, times(2)).createWriter("T", PARTICIPANT);
+
+    // a view is never written
+    when(table.isView()).thenReturn(true);
+    assertThat(resource.updateValueSet(valueSets("2"), null, false, false, false).getStatus()).isEqualTo(400);
+  }
+
+  private Magma.ValueSetsDto valueSets(String... identifiers) {
+    Magma.ValueSetsDto.Builder builder = Magma.ValueSetsDto.newBuilder().setEntityType(PARTICIPANT);
+    for(String id : identifiers) builder.addValueSets(Magma.ValueSetsDto.ValueSetDto.newBuilder().setIdentifier(id));
+    return builder.build();
   }
 
   @Test
