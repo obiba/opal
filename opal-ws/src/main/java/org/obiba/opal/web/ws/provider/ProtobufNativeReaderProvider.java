@@ -23,6 +23,7 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.ext.MessageBodyReader;
 import jakarta.ws.rs.ext.Provider;
 
+import org.obiba.opal.web.support.InvalidRequestException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -30,7 +31,9 @@ import org.springframework.stereotype.Component;
 import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.ExtensionRegistry;
 import com.google.protobuf.Message;
+import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message.Builder;
+import com.google.protobuf.UninitializedMessageException;
 
 @Component
 @Provider
@@ -56,7 +59,16 @@ public class ProtobufNativeReaderProvider extends AbstractProtobufProvider imple
     Class<Message> messageType = extractMessageType(type, genericType, annotations, mediaType);
     ExtensionRegistry extensionRegistry = protobuf().extensions().forMessage(messageType);
     Builder builder = protobuf().builders().forMessage(messageType);
-    if(isWrapped(type, genericType, annotations, mediaType)) {
+    try {
+      return read(builder, extensionRegistry, entityStream, isWrapped(type, genericType, annotations, mediaType));
+    } catch(UninitializedMessageException | InvalidProtocolBufferException e) {
+      throw new InvalidRequestException("InvalidRequestBody", e.getMessage());
+    }
+  }
+
+  private Object read(Builder builder, ExtensionRegistry extensionRegistry, InputStream entityStream, boolean wrapped)
+      throws IOException {
+    if(wrapped) {
       Collection<Message> msgs = new ArrayList<>();
       Builder b = builder.clone();
       while(b.mergeDelimitedFrom(entityStream, extensionRegistry)) {

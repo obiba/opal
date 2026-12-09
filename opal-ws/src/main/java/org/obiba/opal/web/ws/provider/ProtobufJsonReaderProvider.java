@@ -22,12 +22,14 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.ext.MessageBodyReader;
 import jakarta.ws.rs.ext.Provider;
 
+import org.obiba.opal.web.support.InvalidRequestException;
 import org.obiba.opal.web.ws.util.JsonIoUtil;
 import org.springframework.stereotype.Component;
 
 import com.google.protobuf.ExtensionRegistry;
 import com.google.protobuf.Message;
 import com.google.protobuf.Message.Builder;
+import com.google.protobuf.UninitializedMessageException;
 import com.googlecode.protobuf.format.JsonFormat;
 
 @Component
@@ -50,11 +52,15 @@ public class ProtobufJsonReaderProvider extends AbstractProtobufProvider impleme
     Builder builder = protobuf().builders().forMessage(messageType);
 
     Readable input = new InputStreamReader(entityStream, "UTF-8");
-    if(isWrapped(type, genericType, annotations, mediaType)) {
-      // JsonFormat does not provide a mergeCollection method
-      return JsonIoUtil.mergeCollection(input, extensionRegistry, builder);
+    try {
+      if(isWrapped(type, genericType, annotations, mediaType)) {
+        // JsonFormat does not provide a mergeCollection method
+        return JsonIoUtil.mergeCollection(input, extensionRegistry, builder);
+      }
+      JsonFormat.merge(input, extensionRegistry, builder);
+      return builder.build();
+    } catch(UninitializedMessageException | JsonFormat.ParseException e) {
+      throw new InvalidRequestException("InvalidRequestBody", e.getMessage());
     }
-    JsonFormat.merge(input, extensionRegistry, builder);
-    return builder.build();
   }
 }
