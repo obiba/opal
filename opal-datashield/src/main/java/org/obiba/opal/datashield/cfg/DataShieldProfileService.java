@@ -75,7 +75,8 @@ public class DataShieldProfileService implements SystemService {
   }
 
   /**
-   * List all saved profiles, make sure there is a profile for each cluster and disable profiles which cluster is missing.
+   * List all saved profiles, make sure there is a profile for each cluster and report as disabled the profiles which
+   * cluster is missing, without saving it: the cluster may only be not registered yet (at startup).
    *
    * @return
    */
@@ -88,11 +89,8 @@ public class DataShieldProfileService implements SystemService {
           .filter(p -> p.getName().equals(p.getCluster()))
           .map(DataShieldProfile::getName)
           .collect(Collectors.toSet());
-      // disable profiles which cluster does not exist
-      profiles.stream().filter(p -> !clusterNames.contains(p.getCluster())).forEach(p -> {
-        p.setEnabled(false);
-        saveProfile(p);
-      });
+      // profiles which cluster does not exist (or not yet) are not usable
+      profiles.forEach(p -> p.setClusterMissing(!clusterNames.contains(p.getCluster())));
       // add missing profiles (disabled)
       clusterNames.stream()
           .filter(c -> !primaryProfileNames.contains(c))
@@ -159,7 +157,10 @@ public class DataShieldProfileService implements SystemService {
    */
   public DataShieldProfile findProfile(String name) {
     String p = Strings.isNullOrEmpty(name) ? rServerManagerService.getDefaultClusterName() : name;
-    return dataShieldProfileRepository.findByName(p).orElse(null);
+    DataShieldProfile profile = dataShieldProfileRepository.findByName(p).orElse(null);
+    // same report as getProfiles(): a profile which cluster is missing is not usable
+    if (profile != null) profile.setClusterMissing(!getClusterNames().contains(profile.getCluster()));
+    return profile;
   }
 
   /**
