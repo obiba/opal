@@ -46,6 +46,13 @@ public class DataShieldProfile implements RServerProfile, DSConfiguration {
   @Column(nullable = false)
   private boolean enabled = false;
 
+  /**
+   * Set when the profile's R cluster is not registered (yet), which makes the profile unusable without changing its
+   * stored enabled state.
+   */
+  @Transient
+  private boolean clusterMissing = false;
+
   @Column(name = "restricted_access", nullable = false)
   private boolean restrictedAccess = false;
 
@@ -82,11 +89,15 @@ public class DataShieldProfile implements RServerProfile, DSConfiguration {
   }
 
   public boolean isEnabled() {
-    return enabled;
+    return enabled && !clusterMissing;
   }
 
   public void setEnabled(boolean enabled) {
     this.enabled = enabled;
+  }
+
+  void setClusterMissing(boolean clusterMissing) {
+    this.clusterMissing = clusterMissing;
   }
 
   public boolean isRestrictedAccess() {
