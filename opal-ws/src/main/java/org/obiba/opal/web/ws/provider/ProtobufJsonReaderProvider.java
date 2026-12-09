@@ -59,7 +59,8 @@ public class ProtobufJsonReaderProvider extends AbstractProtobufProvider impleme
       }
       JsonFormat.merge(input, extensionRegistry, builder);
       return builder.build();
-    } catch(UninitializedMessageException | JsonFormat.ParseException e) {
+    } catch(UninitializedMessageException | JsonFormat.ParseException | IllegalArgumentException e) {
+      // IllegalArgumentException: the tokenizer throws NumberFormatException on a malformed unicode escape
       throw new InvalidRequestException("InvalidRequestBody", e.getMessage());
     }
   }

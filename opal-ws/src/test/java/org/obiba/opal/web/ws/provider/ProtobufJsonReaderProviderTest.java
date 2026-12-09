@@ -40,6 +40,11 @@ public class ProtobufJsonReaderProviderTest {
     read("{\"name\": ");
   }
 
+  @Test(expected = InvalidRequestException.class)
+  public void test_badUnicodeEscapeIsInvalidRequest() throws IOException {
+    read("{\"name\": \"\\uZZZZ\"}");
+  }
+
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private Object read(String json) throws IOException {
     return new ProtobufJsonReaderProvider().readFrom((Class) ResourceReferenceDto.class, ResourceReferenceDto.class,
