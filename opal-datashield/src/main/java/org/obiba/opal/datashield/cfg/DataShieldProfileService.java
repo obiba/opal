@@ -157,7 +157,10 @@ public class DataShieldProfileService implements SystemService {
    */
   public DataShieldProfile findProfile(String name) {
     String p = Strings.isNullOrEmpty(name) ? rServerManagerService.getDefaultClusterName() : name;
-    return dataShieldProfileRepository.findByName(p).orElse(null);
+    DataShieldProfile profile = dataShieldProfileRepository.findByName(p).orElse(null);
+    // same report as getProfiles(): a profile which cluster is missing is not usable
+    if (profile != null) profile.setClusterMissing(!getClusterNames().contains(profile.getCluster()));
+    return profile;
   }
 
   /**
