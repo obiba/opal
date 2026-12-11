@@ -71,6 +71,10 @@ public class OpalGeneralConfig extends AbstractTimestamped {
   @Column(name = "allow_r_pat_only", nullable = false)
   private boolean allowRPatOnly = false;
 
+  // Projects may store their data in a database of their own, embedded in Opal
+  @Column(name = "allow_internal_database", nullable = false)
+  private boolean allowInternalDatabase = true;
+
   @NotNull
   public String getName() {
     return name;
@@ -155,6 +159,14 @@ public class OpalGeneralConfig extends AbstractTimestamped {
 
   public void setAllowRPatOnly(boolean allowRPatOnly) {
     this.allowRPatOnly = allowRPatOnly;
+  }
+
+  public boolean isAllowInternalDatabase() {
+    return allowInternalDatabase;
+  }
+
+  public void setAllowInternalDatabase(boolean allowInternalDatabase) {
+    this.allowInternalDatabase = allowInternalDatabase;
   }
 
   @Override
