@@ -147,8 +147,14 @@ const submitCaption = computed(() => (editMode.value ? t('update') : t('add')));
 const dialogTitle = computed(() => (editMode.value ? t('edit_project') : t('add_project')));
 const hasTables = computed(() => (newProject.value?.datasource?.table ?? []).length > 0);
 const hasVcfStores = computed(() => pluginsStore.vcfStorePlugins.length > 0);
+// a project already in its own database keeps it, even when new ones are no longer allowed
+const internalStorageAllowed = computed(
+  () => systemStore.generalConf.allowInternalDatabase !== false || props.project?.internalDatabase === true,
+);
 const storageOptions = computed(() => [
-  { label: t('internal_database'), value: INTERNAL_STORAGE, defaultStorage: false },
+  ...(internalStorageAllowed.value
+    ? [{ label: t('internal_database'), value: INTERNAL_STORAGE, defaultStorage: false }]
+    : []),
   ...databases.value,
   { label: t('none_value'), value: '', defaultStorage: false },
 ]);
@@ -218,7 +224,11 @@ watch(
         // an operator marking a database as the default storage says where project data is meant to go on this
         // server, and internal storage does not overrule that
         const defaultDb = databases.value.find((db) => db.defaultStorage);
-        storage.value = defaultDb ? defaultDb.value : INTERNAL_STORAGE;
+        storage.value = defaultDb
+          ? defaultDb.value
+          : internalStorageAllowed.value
+            ? INTERNAL_STORAGE
+            : (databases.value[0]?.value ?? '');
         const defaultVcfStore = vcfStores.value.find((vcf) => vcf.value === '');
         if (hasVcfStores) newProject.value.vcfStoreService = (defaultVcfStore || vcfStores.value[0] || {}).value;
       }

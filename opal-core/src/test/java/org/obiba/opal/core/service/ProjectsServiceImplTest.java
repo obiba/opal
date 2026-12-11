@@ -19,6 +19,7 @@ import org.obiba.magma.MagmaEngine;
 import org.obiba.magma.SocketFactoryProvider;
 import org.obiba.magma.ValueTable;
 import org.obiba.magma.views.ViewManager;
+import org.obiba.opal.core.domain.OpalGeneralConfig;
 import org.obiba.opal.core.domain.Project;
 import org.obiba.opal.core.domain.database.Database;
 import org.obiba.opal.core.domain.database.SqlSettings;
@@ -71,6 +72,9 @@ public class ProjectsServiceImplTest extends AbstractConfigDbTest {
   @Autowired
   private DatasourceLoaderService datasourceLoaderService;
 
+  @Autowired
+  private OpalGeneralConfig generalConfig;
+
   @Value("${OPAL_HOME}/data/h2")
   private File h2Root;
 
@@ -80,6 +84,7 @@ public class ProjectsServiceImplTest extends AbstractConfigDbTest {
     databaseRegistry.stop();
     databaseRepository.deleteAll();
     projectRepository.deleteAll();
+    generalConfig.setAllowInternalDatabase(true);
     cleanH2Root();
     reset(datasourceLoaderService);
     datasourceLoaderService.registerDatasource(anyObject(Project.class));
@@ -104,6 +109,24 @@ public class ProjectsServiceImplTest extends AbstractConfigDbTest {
     Database database = projectDatabaseService.getInternalDatabase("CLSA").get();
     assertThat(database.getOwnerProject()).isEqualTo("CLSA");
     assertThat(database.getSqlSettings().getUrl()).isEqualTo("jdbc:h2:file:CLSA/data");
+  }
+
+  @Test
+  public void test_internal_storage_disabled_refuses_new_ones_and_keeps_existing_ones() {
+    projectService.save(project("CLSA"), ProjectStorage.internal());
+    generalConfig.setAllowInternalDatabase(false);
+
+    try {
+      projectService.save(project("Other"), ProjectStorage.internal());
+      fail("internal storage should be refused");
+    } catch(InvalidProjectStorageException e) {
+      assertThat(e.getProject()).isEqualTo("Other");
+    }
+    assertThat(projectService.hasProject("Other")).isFalse();
+    assertThat(projectDatabaseService.getInternalDatabase("Other").isPresent()).isFalse();
+
+    projectService.save(projectService.getProject("CLSA"), ProjectStorage.internal());
+    assertThat(projectDatabaseService.isInternal(projectService.getProject("CLSA"))).isTrue();
   }
 
   @Test
@@ -364,7 +387,20 @@ public class ProjectsServiceImplTest extends AbstractConfigDbTest {
       return new ProjectsServiceImpl(opalFileSystemService, projectRepository, databaseRegistry, projectDatabaseService,
           projectsKeyStoreService, identifiersTableService, viewManager, transactionTemplate, eventBus,
           resourceReferenceService, projectsState, datasourceLoaderService,
-          EasyMock.createNiceMock(OpalViewPersistenceStrategy.class));
+          EasyMock.createNiceMock(OpalViewPersistenceStrategy.class), opalGeneralConfigService());
+    }
+
+    @Bean
+    public OpalGeneralConfig generalConfig() {
+      return new OpalGeneralConfig();
+    }
+
+    @Bean
+    public OpalGeneralConfigService opalGeneralConfigService() {
+      OpalGeneralConfigService service = EasyMock.createNiceMock(OpalGeneralConfigService.class);
+      expect(service.getConfig()).andStubReturn(generalConfig());
+      replay(service);
+      return service;
     }
 
     @Bean

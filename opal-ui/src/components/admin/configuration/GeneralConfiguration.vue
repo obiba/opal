@@ -76,8 +76,17 @@
             :label="t('app_configuration.allow_r_pat_only')"
             class="q-mb-sm"
           />
-          <div class="text-hint">
+          <div class="text-hint q-mb-md">
             {{ t('app_configuration.allow_r_pat_only_hint') }}
+          </div>
+          <q-toggle
+            v-model="config.allowInternalDatabase"
+            dense
+            :label="t('app_configuration.allow_internal_database')"
+            class="q-mb-sm"
+          />
+          <div class="text-hint">
+            {{ t('app_configuration.allow_internal_database_hint') }}
           </div>
         </q-card-section>
         <q-separator />
@@ -142,6 +151,12 @@ const items2: FieldItem[] = [
     label: 'app_configuration.allow_r_pat_only',
     hint: 'app_configuration.allow_r_pat_only_hint',
     icon: (val) => (val.allowRPatOnly ? 'check' : 'close'),
+  },
+  {
+    field: 'allowInternalDatabase',
+    label: 'app_configuration.allow_internal_database',
+    hint: 'app_configuration.allow_internal_database_hint',
+    icon: (val) => (val.allowInternalDatabase !== false ? 'check' : 'close'),
   },
 ];
 

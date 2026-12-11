@@ -42,6 +42,14 @@ public class InvalidProjectStorageException extends IllegalArgumentException {
         "Project '" + project + "' cannot use database '" + database + "': it belongs to project '" + owner + "'.");
   }
 
+  /**
+   * An administrator can require that project data is always stored in a registered database.
+   */
+  public static InvalidProjectStorageException internalDatabaseNotAllowed(String project) {
+    return new InvalidProjectStorageException(project,
+        "Project '" + project + "' cannot use an internal database: it is disabled in the general configuration.");
+  }
+
   public String getProject() {
     return project;
   }

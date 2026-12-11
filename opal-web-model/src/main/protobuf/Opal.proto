@@ -355,6 +355,7 @@ message GeneralConf {
   required bool enforced2FA = 6;
   required bool allowRPackageManagement = 7;
   required bool allowRPatOnly = 8;
+  optional bool allowInternalDatabase = 9 [default = true];
 }
 
 message AttributeConf {

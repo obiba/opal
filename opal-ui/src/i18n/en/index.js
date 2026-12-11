@@ -13,6 +13,8 @@ export default {
     allow_r_packages_management: 'Allow R packages management',
     allow_r_packages_management_hint: 'Allow administrators to install, update and remove R packages on the R servers. Not recommended in a production environment.',
     allow_r_pat_only: 'Allow R/DataSHIELD PAT only',
+    allow_internal_database: 'Allow internal database for projects',
+    allow_internal_database_hint: 'Allow projects to store their data in an internal database, embedded in Opal. When disabled, project data must be stored in a registered database. Projects already using an internal database are not affected.',
     allow_r_pat_only_hint: 'Restrict R/DataSHIELD sessions authentication to Personal Access Tokens (PAT) only, disallowing username/password authentication. This enhances security by using tokens that can be individually managed and revoked without affecting user credentials.',
   },
   apps: {
