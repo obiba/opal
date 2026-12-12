@@ -389,6 +389,7 @@ export interface GeneralConf {
   enforced2FA: boolean;
   allowRPackageManagement: boolean;
   allowRPatOnly: boolean;
+  allowInternalDatabase?: boolean | undefined;
 }
 
 export interface AttributeConf {

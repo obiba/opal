@@ -261,7 +261,8 @@ public class SystemResource {
         .setDefaultCharSet(conf.getDefaultCharacterSet())
         .setEnforced2FA(conf.isEnforced2FA())
         .setAllowRPackageManagement(conf.isAllowRPackageManagement())
-        .setAllowRPatOnly(conf.isAllowRPatOnly());
+        .setAllowRPatOnly(conf.isAllowRPatOnly())
+        .setAllowInternalDatabase(conf.isAllowInternalDatabase());
 
     if (!Strings.isNullOrEmpty(conf.getPublicUrl())) {
       builder.setPublicURL(conf.getPublicUrl());
@@ -286,6 +287,8 @@ public class SystemResource {
     conf.setEnforced2FA(dto.getEnforced2FA());
     conf.setAllowRPackageManagement(dto.getAllowRPackageManagement());
     conf.setAllowRPatOnly(dto.getAllowRPatOnly());
+    // a client that predates the setting does not send it, and its absence must not turn internal storage back on
+    if (dto.hasAllowInternalDatabase()) conf.setAllowInternalDatabase(dto.getAllowInternalDatabase());
 
     if (dto.getLanguagesList().isEmpty()) {
       conf.setLocales(Lists.newArrayList(OpalGeneralConfig.DEFAULT_LOCALE));

@@ -84,6 +84,8 @@ public class ProjectsServiceImpl implements ProjectService {
 
   private final OpalViewPersistenceStrategy viewPersistenceStrategy;
 
+  private final OpalGeneralConfigService opalGeneralConfigService;
+
   private final AtomicBoolean viewsScanQueued = new AtomicBoolean();
 
   @Autowired
@@ -97,7 +99,9 @@ public class ProjectsServiceImpl implements ProjectService {
                              TransactionTemplate transactionTemplate,
                              EventBus eventBus, ResourceReferenceService resourceReferenceService,
                              ProjectsState projectsState, DatasourceLoaderService datasourceLoaderService,
-                             OpalViewPersistenceStrategy viewPersistenceStrategy) {
+                             OpalViewPersistenceStrategy viewPersistenceStrategy,
+                             OpalGeneralConfigService opalGeneralConfigService) {
+    this.opalGeneralConfigService = opalGeneralConfigService;
     this.opalFileSystemService = opalFileSystemService;
     this.projectRepository = projectRepository;
     this.databaseRegistry = databaseRegistry;
@@ -219,10 +223,16 @@ public class ProjectsServiceImpl implements ProjectService {
     String newDb = nullToEmpty(storageDatabaseName(project, original, storage));
     boolean storageChanges = original != null && !newDb.equals(originalDb);
 
-    // both refusals run before anything is created, so a refused save leaves nothing behind. Only when the storage is
+    // the refusals run before anything is created, so a refused save leaves nothing behind. Only when the storage is
     // actually being set: a project is saved again on every table change, and that is not the moment to query for it.
     if (storage.kind() == ProjectStorage.Kind.REGISTERED && (original == null || storageChanges)) {
       assertNotOwnedByAnotherProject(name, storage.databaseName());
+    }
+    // a project already in its own database keeps it: only moving into one is refused, whether asked for as internal
+    // storage or by naming the database the project owns, as one left behind by an archived deletion
+    if (!wasInternal && !opalGeneralConfigService.getConfig().isAllowInternalDatabase()
+        && (storage.kind() == ProjectStorage.Kind.INTERNAL || isOwnedBy(name, newDb))) {
+      throw InvalidProjectStorageException.internalDatabaseNotAllowed(name);
     }
     if (storageChanges) assertHasNoData(name);
 
@@ -290,6 +300,13 @@ public class ProjectsServiceImpl implements ProjectService {
    * Now that project-owned databases are listed, a client can name one: two projects in one of them is precisely what
    * internal storage exists to prevent. Checked here because the UI filter that hides them is cosmetic.
    */
+  private boolean isOwnedBy(String projectName, String databaseName) {
+    if (!databaseName.startsWith(ProjectDatabaseService.INTERNAL_PREFIX)) return false;
+    return projectDatabaseService.getInternalDatabase(projectName)
+        .map(database -> database.getName().equals(databaseName))
+        .orElse(false);
+  }
+
   private void assertNotOwnedByAnotherProject(String projectName, String databaseName) {
     if (nullToEmpty(databaseName).isEmpty() || !databaseRegistry.hasDatabase(databaseName)) return;
     String owner = databaseRegistry.getDatabase(databaseName).getOwnerProject();
