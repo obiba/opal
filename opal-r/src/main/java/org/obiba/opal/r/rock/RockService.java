@@ -251,7 +251,8 @@ public class RockService implements RServerAppService {
       ResponseEntity<String> response =
           restTemplate.exchange(getRServerResourceUrl("/rserver/packages/_datashield"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
       String jsonSource = response.getBody();
-      if (response.getStatusCode().is2xxSuccessful() && jsonSource != null && !jsonSource.isEmpty()) {
+      // no DataSHIELD packages: an empty R list, written as []
+      if (response.getStatusCode().is2xxSuccessful() && jsonSource != null && jsonSource.trim().startsWith("{")) {
         RNamedList<RServerResult> results = new RockResult(new JSONObject(jsonSource)).asNamedList();
         for (String name : results.getNames()) {
           dsPackages.put(name, getDataShieldPackagePropertiesDtos(results.get(name).asNamedList()));
