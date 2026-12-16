@@ -51,6 +51,9 @@ public class RResourceProvidersService implements Service, ResourceProvidersServ
 
   private final Object resourceProvidersTask = new Object();
 
+  // an R server with no resource packages gives no providers: that is loaded too, not to be discovered again at each lookup
+  private boolean resourceProvidersLoaded = false;
+
   private boolean applicationStarted = false;
 
   @Autowired
@@ -157,6 +160,7 @@ public class RResourceProvidersService implements Service, ResourceProvidersServ
     if (!event.hasName()) { // only when a cluster is stopped
       synchronized (resourceProvidersTask) {
         resourceProviders.clear();
+        resourceProvidersLoaded = false;
       }
     }
   }
@@ -205,6 +209,7 @@ public class RResourceProvidersService implements Service, ResourceProvidersServ
       } catch (Exception e) {
         log.error("Resource packages discovery failed", e);
       }
+      resourceProvidersLoaded = true;
     }
     if (applicationStarted) {
       eventBus.post(new ResourceProvidersServiceStartedEvent());
@@ -228,7 +233,7 @@ public class RResourceProvidersService implements Service, ResourceProvidersServ
 
   private void ensureResourceProvidersInitialized() {
     synchronized (resourceProvidersTask) {
-      if (resourceProviders.isEmpty()) {
+      if (!resourceProvidersLoaded) {
         loadResourceProviders();
       }
     }

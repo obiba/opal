@@ -451,7 +451,8 @@ public class RockSpawnerService implements RServerPodService {
     ResponseEntity<String> response =
         restTemplate.exchange(rockPodSessionHelper.getRServerResourceUrl(pod,"/rserver/packages/_datashield"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
     String jsonSource = response.getBody();
-    if (response.getStatusCode().is2xxSuccessful() && jsonSource != null && !jsonSource.isEmpty()) {
+    // no DataSHIELD packages: an empty R list, written as []
+    if (response.getStatusCode().is2xxSuccessful() && jsonSource != null && jsonSource.trim().startsWith("{")) {
       JSONObject json = new JSONObject(jsonSource);
       json.keySet().forEach(key -> {
         JSONObject dsPkgProperties = json.getJSONObject(key);
