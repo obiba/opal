@@ -11,12 +11,37 @@
 package org.obiba.opal.shell.commands;
 
 import com.google.common.collect.Sets;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.obiba.magma.MagmaEngine;
+import org.obiba.magma.ValueView;
+import org.obiba.magma.security.MagmaSecurityExtension;
+import org.obiba.magma.support.StaticDatasource;
+import org.obiba.magma.views.ViewManager;
+import org.obiba.opal.core.domain.Project;
 import org.obiba.opal.core.domain.security.SubjectAcl;
+import org.obiba.opal.core.repository.ProjectRepository;
+import org.obiba.opal.core.service.DataImportService;
+import org.obiba.opal.core.service.ProjectsState;
 import org.obiba.opal.core.service.security.SubjectAclService;
+import org.obiba.opal.shell.OpalShell;
+import org.obiba.opal.shell.commands.options.RestoreCommandOptions;
+import org.obiba.opal.web.magma.view.ValueViewDtoExtension;
+import org.obiba.opal.web.magma.view.ViewDtos;
+import org.obiba.opal.web.model.Magma;
 import org.obiba.opal.web.model.Opal;
 
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
@@ -27,8 +52,36 @@ import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class RestoreCommandTest {
+
+  @Rule
+  public final TemporaryFolder tmp = new TemporaryFolder();
+
+  private final Set<String> permissions = Sets.newHashSet();
+
+  @Before
+  public void setUp() {
+    MagmaEngine.get().shutdown();
+    new MagmaEngine().extend(new MagmaSecurityExtension() {
+      @Override
+      public void initialise() {
+      }
+    });
+    MagmaEngine.get().addDatasource(new StaticDatasource("p"));
+    Subject subject = mock(Subject.class);
+    when(subject.isPermitted(anyString())).thenAnswer(invocation -> permissions.contains((String) invocation.getArguments()[0]));
+    ThreadContext.bind(subject);
+  }
+
+  @After
+  public void tearDown() {
+    ThreadContext.unbindSubject();
+    MagmaEngine.get().shutdown();
+  }
 
   @Test
   public void test_project_nodes_are_retargeted() {
@@ -129,6 +182,77 @@ public class RestoreCommandTest {
     assertEquals(Sets.newHashSet(
         row("/datasource/p", "bob", "TABLE_ADD"),
         row("/datasource/p", "bob", "DATASOURCE_ALL")), rows);
+  }
+
+  @Test
+  public void test_views_on_values_the_user_cannot_see_are_not_restored() throws Exception {
+    // without any script, and with a script that reads another table
+    write("tables/v.json", "{\"name\":\"v\",\"from\":[\"other.t\"],\"Magma.JavaScriptViewDto.view\":{\"select\":\"$('third.t:A').any('1')\"}}");
+    ViewManager viewManager = mock(ViewManager.class);
+
+    assertEquals(CommandResultCode.CRITICAL_ERROR, restore(viewManager));
+    permissions.add("rest:/datasource/other/table/t/valueSet:GET");
+    assertEquals(CommandResultCode.CRITICAL_ERROR, restore(viewManager));
+    verify(viewManager, never()).addView(anyString(), any(ValueView.class), anyString(), any());
+
+    permissions.add("rest:/datasource/third/table/t/valueSet:GET");
+    assertEquals(CommandResultCode.SUCCESS, restore(viewManager));
+    verify(viewManager).addView(anyString(), any(ValueView.class), anyString(), any());
+  }
+
+  /**
+   * Run the command on the archive folder, as a user having the permissions of the test.
+   */
+  private int restore(ViewManager viewManager) {
+    RestoreCommand command = new RestoreCommand() {
+      @Override
+      protected File getArchiveFolder() {
+        return tmp.getRoot();
+      }
+
+      @Override
+      protected File getProjectFolder() {
+        return tmp.getRoot();
+      }
+    };
+    RestoreCommandOptions options = mock(RestoreCommandOptions.class);
+    when(options.getProject()).thenReturn("p");
+    when(options.getOverride()).thenReturn(true);
+    command.setOptions(options);
+    command.setShell(mock(OpalShell.class));
+    ProjectRepository projects = mock(ProjectRepository.class);
+    when(projects.findByName("p")).thenReturn(Optional.of(new Project("p")));
+    ValueView view = mock(ValueView.class);
+    when(view.getName()).thenReturn("v");
+    ValueViewDtoExtension extension = mock(ValueViewDtoExtension.class);
+    when(extension.isExtensionOf(any(Magma.ViewDto.class))).thenReturn(true);
+    when(extension.fromDto(any(Magma.ViewDto.class))).thenReturn(view);
+    ViewDtos viewDtos = new ViewDtos();
+    viewDtos.setExtensions(Set.of(extension));
+    // nothing to drop
+    when(viewManager.hasView("p", "v")).thenReturn(true);
+    setField(command, "projectRepository", projects);
+    setField(command, "projectsState", mock(ProjectsState.class));
+    setField(command, "dataImportService", mock(DataImportService.class));
+    setField(command, "viewManager", viewManager);
+    setField(command, "viewDtos", viewDtos);
+    return command.execute();
+  }
+
+  private static void setField(RestoreCommand command, String name, Object value) {
+    try {
+      Field field = RestoreCommand.class.getDeclaredField(name);
+      field.setAccessible(true);
+      field.set(command, value);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private void write(String path, String content) throws IOException {
+    File file = new File(tmp.getRoot(), path);
+    file.getParentFile().mkdirs();
+    Files.writeString(file.toPath(), content);
   }
 
   private static String row(String node, String user, String permission) {

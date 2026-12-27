@@ -16,6 +16,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.google.protobuf.ExtensionRegistry;
 import com.googlecode.protobuf.format.JsonFormat;
+import jakarta.ws.rs.ForbiddenException;
 import org.apache.commons.vfs2.FileObject;
 import org.obiba.core.util.FileUtil;
 import org.obiba.magma.*;
@@ -34,6 +35,7 @@ import org.obiba.opal.core.service.security.SubjectAclService;
 import org.obiba.opal.core.domain.security.SubjectAcl;
 import org.obiba.opal.shell.commands.options.RestoreCommandOptions;
 import org.obiba.opal.web.magma.Dtos;
+import org.obiba.opal.web.magma.ViewResourceImpl;
 import org.obiba.opal.web.magma.view.ViewDtos;
 import org.obiba.opal.web.model.Magma;
 import org.obiba.opal.web.model.Opal;
@@ -135,8 +137,10 @@ public class RestoreCommand extends AbstractBackupRestoreCommand<RestoreCommandO
         log.debug("Restore of {} started", projectName);
         try {
           projectsState.updateProjectState(projectName, State.BUSY);
+          // read and check them before writing anything, and restore what was checked
+          List<Magma.ViewDto> views = readViews();
           restoreTables();
-          restoreViews();
+          restoreViews(views);
           restoreResources();
           restoreFiles();
           // last, as replacing a table removes its permissions
@@ -258,30 +262,51 @@ public class RestoreCommand extends AbstractBackupRestoreCommand<RestoreCommandO
     log.info("Restore of {} tables done in {}", getProjectName(), stopwatch.stop());
   }
 
-  private void restoreViews() {
-    Stopwatch stopwatch = Stopwatch.createStarted();
-    log.debug("Restore of {} views started", getProjectName());
-    File viewsFolder = getViewsFolder();
-    if (viewsFolder.exists()) {
-      File[] viewFiles = viewsFolder.listFiles(file -> !file.isDirectory() && file.getName().endsWith(".json"));
-      if (viewFiles != null) {
-        for (File viewDtoFile : viewFiles) {
-          try (FileReader reader = new FileReader(viewDtoFile)) {
-            Magma.ViewDto.Builder viewDtoBuilder = Magma.ViewDto.newBuilder();
-            ExtensionRegistry registry = ExtensionRegistry.newInstance();
-            Magma.registerAllExtensions(registry);
-            JsonFormat.merge(reader, registry, viewDtoBuilder);
-            ValueView view = viewDtos.fromDto(viewDtoBuilder.build());
-            removeTableOrView(view.getName());
-            viewManager.addView(getProjectName(), view, "Restored", null);
-          } catch (IOException e) {
-            log.error("View restore failed: {}", viewDtoFile.getAbsolutePath(), e);
-            throw new RuntimeException("Table restore failed", e);
-          }
-        }
+  /**
+   * Read the views to restore, that the user must be permitted to save.
+   */
+  private List<Magma.ViewDto> readViews() {
+    List<Magma.ViewDto> views = Lists.newArrayList();
+    File[] viewFiles = getViewsFolder().listFiles(file -> !file.isDirectory() && file.getName().endsWith(".json"));
+    if (viewFiles == null) return views;
+    for (File viewDtoFile : viewFiles) {
+      try (FileReader reader = new FileReader(viewDtoFile)) {
+        Magma.ViewDto.Builder viewDtoBuilder = Magma.ViewDto.newBuilder();
+        ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        Magma.registerAllExtensions(registry);
+        JsonFormat.merge(reader, registry, viewDtoBuilder);
+        Magma.ViewDto view = viewDtoBuilder.build();
+        ensureViewPermitted(view);
+        views.add(view);
+      } catch (IOException e) {
+        log.error("View restore failed: {}", viewDtoFile.getAbsolutePath(), e);
+        throw new RuntimeException("View restore failed", e);
       }
     }
+    return views;
+  }
+
+  private void restoreViews(List<Magma.ViewDto> views) {
+    Stopwatch stopwatch = Stopwatch.createStarted();
+    log.debug("Restore of {} views started", getProjectName());
+    for (Magma.ViewDto viewDto : views) {
+      ValueView view = viewDtos.fromDto(viewDto);
+      removeTableOrView(view.getName());
+      viewManager.addView(getProjectName(), view, "Restored", null);
+    }
     log.info("Restore of {} views done in {}", getProjectName(), stopwatch.stop());
+  }
+
+  /**
+   * As when saving a view through its REST resource, the user must see the values of its sources and of the tables its
+   * scripts read. Whoever can restore a project sees the values of all its views, so this always applies.
+   */
+  static void ensureViewPermitted(Magma.ViewDto view) {
+    try {
+      ViewResourceImpl.ensureDerivationPermitted(view, () -> true, () -> ViewResourceImpl.referencesOf(view));
+    } catch (ForbiddenException e) {
+      throw new RuntimeException("Not permitted to restore the view: " + view.getName(), e);
+    }
   }
 
   private void restoreResources() {

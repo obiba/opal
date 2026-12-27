@@ -10,6 +10,7 @@
 package org.obiba.opal.web.shell;
 
 import com.google.common.collect.Lists;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import org.apache.shiro.SecurityUtils;
@@ -124,6 +125,15 @@ public abstract class AbstractProjectCommandsResource extends AbstractCommandsRe
   protected void ensureFileReadAccess(String path) {
     if(!SecurityUtils.getSubject().isPermitted("rest:/files" + path + ":GET")) {
       throw new InvalidRequestException("FileReadNotAuthorized", path);
+    }
+  }
+
+  /**
+   * For the commands that process everything in the project, its resources and permissions included.
+   */
+  protected void ensureProjectAdministration() {
+    if(!SecurityUtils.getSubject().isPermitted("rest:/project/" + getName() + ":POST")) {
+      throw new ForbiddenException();
     }
   }
 
