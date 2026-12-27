@@ -14,6 +14,7 @@ import com.google.common.collect.Lists;
 import jakarta.annotation.Nullable;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
+import org.apache.commons.vfs2.FileSystemException;
 import org.apache.shiro.SecurityUtils;
 import org.obiba.magma.Datasource;
 import org.obiba.magma.MagmaEngine;
@@ -90,6 +91,10 @@ public abstract class AbstractProjectCommandsResource extends AbstractCommandsRe
   protected List<String> resolveReadableTables(@Nullable String source, List<String> tables) {
     Set<String> names = new LinkedHashSet<>(tables);
     if (!Strings.isNullOrEmpty(source)) {
+      if (!MagmaEngine.get().hasDatasource(source) && MagmaEngine.get().hasTransientDatasource(source)) {
+        // the command cannot resolve the tables of a transient datasource by their names
+        throw new InvalidRequestException("TransientSourceNotSupported", source);
+      }
       MagmaEngine.get().getDatasource(source).getValueTables().forEach(table -> names.add(source + "." + table.getName()));
     }
     names.forEach(this::ensureTableValuesAccess);
@@ -141,14 +146,25 @@ public abstract class AbstractProjectCommandsResource extends AbstractCommandsRe
   }
 
   protected void ensureFileWriteAccess(String path) {
-    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + path + ":POST")) {
+    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + normalizePath(path) + ":POST")) {
       throw new InvalidRequestException("FileWriteNotAuthorized", path);
     }
   }
 
   protected void ensureFileReadAccess(String path) {
-    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + path + ":GET")) {
+    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + normalizePath(path) + ":GET")) {
       throw new InvalidRequestException("FileReadNotAuthorized", path);
+    }
+  }
+
+  /**
+   * Path of the file that the command will access, as resolved by the file system.
+   */
+  private String normalizePath(String path) {
+    try {
+      return opalFileSystemService.getFileSystem().getRoot().resolveFile(path).getName().getPath();
+    } catch (FileSystemException e) {
+      throw new InvalidRequestException("InvalidFilePath", path);
     }
   }
 

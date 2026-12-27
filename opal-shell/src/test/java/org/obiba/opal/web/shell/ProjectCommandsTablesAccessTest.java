@@ -17,10 +17,19 @@ import org.easymock.Capture;
 import org.easymock.EasyMock;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.obiba.magma.AbstractDatasourceFactory;
+import org.obiba.magma.Datasource;
 import org.obiba.magma.MagmaEngine;
 import org.obiba.magma.support.StaticDatasource;
+import org.obiba.opal.core.domain.database.Database;
+import org.obiba.opal.core.runtime.OpalFileSystemService;
+import org.obiba.opal.core.runtime.OpalRuntime;
 import org.obiba.opal.core.service.ProjectsState;
+import org.obiba.opal.core.service.database.DatabaseRegistry;
+import org.obiba.opal.fs.impl.DefaultOpalFileSystem;
 import org.obiba.opal.shell.CommandRegistry;
 import org.obiba.opal.shell.commands.Command;
 import org.obiba.opal.shell.commands.options.CopyCommandOptions;
@@ -28,7 +37,9 @@ import org.obiba.opal.web.model.Commands.CopyCommandOptionsDto;
 import org.obiba.opal.web.model.Commands.ExportCommandOptionsDto;
 import org.obiba.opal.web.support.InvalidRequestException;
 
+import java.io.File;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.easymock.EasyMock.*;
@@ -36,6 +47,9 @@ import static org.fest.assertions.api.Assertions.assertThat;
 import static org.junit.Assert.fail;
 
 public class ProjectCommandsTablesAccessTest {
+
+  @Rule
+  public final TemporaryFolder tmp = new TemporaryFolder();
 
   private final Set<String> permissions = new HashSet<>();
 
@@ -113,6 +127,62 @@ public class ProjectCommandsTablesAccessTest {
         () -> export(ExportCommandOptionsDto.newBuilder().addTables("src.b").setDestination("dest")));
   }
 
+  @Test
+  public void copyOfATransientSourceIsRefused() {
+    String uid = MagmaEngine.get().addTransientDatasource(new AbstractDatasourceFactory() {
+      @Override
+      protected Datasource internalCreate() {
+        return new StaticDatasource(getName());
+      }
+    });
+    allowImport();
+    assertRefused("TransientSourceNotSupported", () -> copy(CopyCommandOptionsDto.newBuilder().setSource(uid)));
+  }
+
+  @Test
+  public void exportToAFileRequiresToWriteTheResolvedPath() {
+    allowValues("a");
+    permissions.add("rest:/files/home/me/data:POST");
+    // as granted by a permission on a parent folder
+    permissions.add("rest:/files/home/me/../other/data:POST");
+    assertRefused("FileWriteNotAuthorized", () -> exportTo("csv", "/home/me/../other/data"));
+    assertRefused("FileWriteNotAuthorized", () -> exportTo("csv", "/home/me/%2e%2e/other/data"));
+    assertRefused("FileWriteNotAuthorized", () -> exportTo("csv", "{x/../home/other/data"));
+    assertRefused("InvalidFilePath", () -> exportTo("csv", "/../../data"));
+    assertThat(new File(tmp.getRoot(), "home/other").exists()).isFalse();
+
+    exportTo("csv", "/home/me/x/../data");
+    assertLaunchedWith("src.a");
+  }
+
+  @Test
+  public void exportToAPluginAcceptsParameters() {
+    allowValues("a");
+    exportTo("some-plugin", "{\"file\":\"/home/me/data\"}");
+    assertLaunchedWith("src.a");
+  }
+
+  @Test
+  public void exportToADatabaseRequiresAnExportDatabase() {
+    allowValues("a");
+    assertRefused("DatabaseExportNotAuthorized", () -> exportTo("JDBC", "storage-db"));
+    exportTo("JDBC", "export-db");
+    assertLaunchedWith("src.a");
+  }
+
+  @Test
+  public void exportToBothAProjectAndAFileIsRefusedWithoutCreatingTheFolder() {
+    allowValues("a");
+    allowImport();
+    assertRefused("DestinationAndOutAreExclusive", () -> export(ExportCommandOptionsDto.newBuilder()
+        .addTables("src.a").setDestination("dest").setFormat("csv").setOut("/home/other")));
+    assertThat(new File(tmp.getRoot(), "home/other").exists()).isFalse();
+  }
+
+  private void exportTo(String format, String out) {
+    export(ExportCommandOptionsDto.newBuilder().addTables("src.a").setFormat(format).setOut(out));
+  }
+
   private void addDatasource(String name, String... tables) {
     StaticDatasource datasource = new StaticDatasource(name);
     MagmaEngine.get().addDatasource(datasource);
@@ -150,6 +220,19 @@ public class ProjectCommandsTablesAccessTest {
       }
     };
     resource.name = "src";
+    OpalFileSystemService fileSystemService = createMock(OpalFileSystemService.class);
+    expect(fileSystemService.getFileSystem())
+        .andStubReturn(new DefaultOpalFileSystem(tmp.getRoot().getAbsolutePath()));
+    OpalRuntime runtime = createMock(OpalRuntime.class);
+    expect(runtime.hasServicePlugin(anyObject(String.class)))
+        .andStubAnswer(() -> "some-plugin".equals(getCurrentArguments()[0]));
+    DatabaseRegistry databases = createMock(DatabaseRegistry.class);
+    expect(databases.list(Database.Usage.EXPORT))
+        .andStubReturn(List.of(Database.Builder.create().name("export-db").usage(Database.Usage.EXPORT).build()));
+    replay(fileSystemService, runtime, databases);
+    resource.setOpalFileSystemService(fileSystemService);
+    resource.setOpalRuntime(runtime);
+    resource.setDatabaseRegistry(databases);
     prepare(resource).exportData(options.build());
   }
 
