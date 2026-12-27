@@ -78,6 +78,7 @@ public class RSessionsResourceImpl implements RSessionsResource {
   public Response newRSession(UriInfo info, String restore, String profile, boolean wait) {
     if (!createRSessionEnabled())
       throw new ForbiddenException("Plain R service endpoint is not enabled");
+    if (!Strings.isNullOrEmpty(restore)) AbstractRServerSession.checkWorkspaceName(restore);
     checkAuthenticationMethod();
     checkQuota();
     RServerSession rSession = opalRSessionManager.newSubjectRSession(createProfile(profile), getExecutionContext(), withInitiator());

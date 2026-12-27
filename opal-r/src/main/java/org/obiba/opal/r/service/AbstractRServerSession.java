@@ -198,9 +198,24 @@ public abstract class AbstractRServerSession implements RServerSession {
     return !busy && now.getTime() - timestamp.getTime() > timeout * 60 * 1000;
   }
 
+  /**
+   * A workspace name is the name of a folder, not a path.
+   *
+   * @param name
+   */
+  public static void checkWorkspaceName(String name) {
+    if (name.equals(".") || name.equals("..") || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.indexOf('\0') >= 0)
+      throw new IllegalArgumentException("Not a valid R workspace name");
+  }
+
   @Override
   public File getWorkspace(String saveId) {
-    File ws = new File(getWorkspaces(), getUser() + File.separatorChar + (Strings.isNullOrEmpty(saveId) ? getId() : saveId));
+    String name = Strings.isNullOrEmpty(saveId) ? getId() : saveId;
+    checkWorkspaceName(name);
+    File ws = new File(getWorkspaces(), getUser() + File.separatorChar + name);
+    // the user name is part of the path as well
+    if (!ws.toPath().normalize().startsWith(getWorkspaces().toPath().normalize()))
+      throw new IllegalArgumentException("Not a valid R workspace location");
     if (!ws.exists()) ws.mkdirs();
     return ws;
   }
