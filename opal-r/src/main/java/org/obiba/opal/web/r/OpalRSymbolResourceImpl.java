@@ -36,11 +36,26 @@ import jakarta.ws.rs.core.UriInfo;
 public class OpalRSymbolResourceImpl extends AbstractRSymbolResourceImpl implements OpalRSymbolResource {
 
   @Override
-  public Response putMagma(UriInfo uri, String path, String variableFilter, Boolean withMissings, String idName,
+  public Response putTable(UriInfo uri, String path, String variableFilter, Boolean withMissings, String idName,
                            String identifiersMapping, String rClass, boolean async) {
+    // also reached by putMagma
     Response check = checkValueTable(path);
     if (check != null) return check;
-    return super.putMagma(uri, path, variableFilter, withMissings, idName, identifiersMapping, rClass, async);
+    return super.putTable(uri, path, variableFilter, withMissings, idName, identifiersMapping, rClass, async);
+  }
+
+  @Override
+  public Response putResource(UriInfo uri, String path, boolean async) {
+    int idx = path.indexOf(".");
+    if (idx < 0) return Response.status(Response.Status.BAD_REQUEST).build();
+    String project = path.substring(0, idx);
+    String res = path.substring(idx + 1);
+    // not found if it does not exist or is not visible
+    getResourceReferenceService().getResourceReference(project, res);
+    // the assigned object holds the credentials, which are for the users who can edit the resource
+    if (!SecurityUtils.getSubject().isPermitted("rest:/project/" + project + "/resource/" + res + ":PUT"))
+      return Response.status(Response.Status.FORBIDDEN).build();
+    return super.putResource(uri, path, async);
   }
 
   @Override
