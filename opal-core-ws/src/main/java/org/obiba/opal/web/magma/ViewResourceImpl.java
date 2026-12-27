@@ -163,15 +163,24 @@ public class ViewResourceImpl extends TableResourceImpl implements ViewResource 
   }
 
   /**
-   * A user who can see the values of the view must also be permitted to see the values of the view sources.
+   * A user who can see the values of the view must also be permitted to see the values of the view sources. When the
+   * view is renamed, this applies to its new name as well.
    */
   public static boolean checkValuesPermissions(ValueTable table, ViewDto viewDto) {
+    String datasource = table.getDatasource().getName();
+    return checkValuesPermissions(datasource, table.getName(), viewDto)
+        && checkValuesPermissions(datasource, viewDto.getName(), viewDto);
+  }
+
+  /**
+   * Same check for a view that may not exist yet: the permissions on its datasource can already give its values.
+   */
+  static boolean checkValuesPermissions(String datasource, String name, ViewDto viewDto) {
     if (!MagmaEngine.get().hasExtension(MagmaSecurityExtension.class)) return true;
 
     Authorizer authorizer = MagmaEngine.get().getExtension(MagmaSecurityExtension.class).getAuthorizer();
 
-    if (!authorizer.isPermitted(
-        "rest:/datasource/" + table.getDatasource().getName() + "/table/" + table.getName() + "/valueSet:GET"))
+    if (!authorizer.isPermitted("rest:/datasource/" + datasource + "/table/" + name + "/valueSet:GET"))
       return true;
 
     return canReadSources(viewDto);

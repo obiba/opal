@@ -222,6 +222,9 @@ public class DatasourceResource {
 
     // check the permissions and if table/resource exists for the user
     AclAction action = getAction(viewDto);
+    if (!ViewResourceImpl.checkValuesPermissions(getDatasource().getName(), viewDto.getName(), viewDto))
+      return Response.status(Response.Status.FORBIDDEN)
+          .entity(ClientErrorDtos.getErrorMessage(Response.Status.FORBIDDEN, "ViewDerivationNotPermitted").build()).build();
     ValueView view = viewDtos.fromDto(viewDto);
     ViewResourceImpl.ensureDerivationPermitted(viewDto, () -> !ViewResourceImpl.sameDerivation(null, viewDto),
         // the view saved below must not be initialised yet
