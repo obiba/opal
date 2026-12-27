@@ -10,8 +10,10 @@
 package org.obiba.opal.web.shell;
 
 import com.google.common.collect.Lists;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
+import org.apache.commons.vfs2.FileSystemException;
 import org.apache.shiro.SecurityUtils;
 import org.obiba.magma.Datasource;
 import org.obiba.magma.MagmaEngine;
@@ -116,14 +118,34 @@ public abstract class AbstractProjectCommandsResource extends AbstractCommandsRe
   }
 
   protected void ensureFileWriteAccess(String path) {
-    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + path + ":POST")) {
+    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + resolvePath(path) + ":POST")) {
       throw new InvalidRequestException("FileWriteNotAuthorized", path);
     }
   }
 
   protected void ensureFileReadAccess(String path) {
-    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + path + ":GET")) {
+    if(!SecurityUtils.getSubject().isPermitted("rest:/files" + resolvePath(path) + ":GET")) {
       throw new InvalidRequestException("FileReadNotAuthorized", path);
+    }
+  }
+
+  /**
+   * The path of the file that the command will use, i.e. with its relative and encoded parts resolved.
+   */
+  private String resolvePath(String path) {
+    try {
+      return opalFileSystemService.getFileSystem().getRoot().resolveFile(path).getName().getPath();
+    } catch(FileSystemException e) {
+      throw new InvalidRequestException("InvalidFilePath", path);
+    }
+  }
+
+  /**
+   * For the commands that process everything in the project, its resources and permissions included.
+   */
+  protected void ensureProjectAdministration() {
+    if(!SecurityUtils.getSubject().isPermitted("rest:/project/" + getName() + ":POST")) {
+      throw new ForbiddenException();
     }
   }
 

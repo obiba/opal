@@ -52,10 +52,11 @@ public class ProjectCommandsBackupResource extends AbstractProjectCommandsResour
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Backup command successfully launched"),
     @ApiResponse(responseCode = "409", description = "Project is momentarily not reloadable"),
-    @ApiResponse(responseCode = "403", description = "Insufficient permissions to write backup archive"),
+    @ApiResponse(responseCode = "403", description = "Not an administrator of the project, or insufficient permissions to write backup archive"),
     @ApiResponse(responseCode = "500", description = "Internal server error")
   })
   public Response backupProject(Commands.BackupCommandOptionsDto options) {
+    ensureProjectAdministration();
     if (checkCommandIsBlocked(name, false)) throw new ConflictingRequestException("ProjectMomentarilyNotReloadable", name);
 
     String commandName = "backup";
