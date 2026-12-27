@@ -27,6 +27,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 @Scope("request")
 @Path("/project/{name}/commands/_copy")
@@ -60,16 +62,13 @@ public class ProjectCommandsCopyResource extends AbstractProjectCommandsResource
 
     String commandName = "copy";
 
-    for(String table : options.getTablesList()) {
-      ensureTableValuesAccess(table);
-    }
+    List<String> tables = resolveReadableTables(options.hasSource() ? options.getSource() : null, options.getTablesList());
 
-    if (options.hasDestinationTableName())
-      ensureTableWriteAccess(options.getDestination(), options.getDestinationTableName());
-    if (options.getTablesCount()>0)
-      ensureTableWriteAccess(options.getDestination(), options.getTablesList());
+    ensureDestinationWriteAccess(options.getDestination(),
+        options.hasDestinationTableName() ? options.getDestinationTableName() : null, tables);
 
-    CopyCommandOptions copyOptions = new CopyCommandOptionsDtoImpl(options);
+    CopyCommandOptions copyOptions = new CopyCommandOptionsDtoImpl(
+        options.toBuilder().clearSource().clearTables().addAllTables(tables).build());
     Command<CopyCommandOptions> copyCommand = commandRegistry.newCommand(commandName);
     copyCommand.setOptions(copyOptions);
 

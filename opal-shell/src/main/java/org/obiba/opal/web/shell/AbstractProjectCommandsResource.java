@@ -9,7 +9,9 @@
  */
 package org.obiba.opal.web.shell;
 
+import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
+import jakarta.annotation.Nullable;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import org.apache.shiro.SecurityUtils;
@@ -31,7 +33,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public abstract class AbstractProjectCommandsResource extends AbstractCommandsResource {
 
@@ -78,16 +82,37 @@ public abstract class AbstractProjectCommandsResource extends AbstractCommandsRe
     }
   }
 
+  /**
+   * Full names of the tables to read: the given ones and the ones of the source project, all with the permission on
+   * values. The command must be given this list instead of the source, so that it does not process a table that would
+   * have appeared in the source after the check.
+   */
+  protected List<String> resolveReadableTables(@Nullable String source, List<String> tables) {
+    Set<String> names = new LinkedHashSet<>(tables);
+    if (!Strings.isNullOrEmpty(source)) {
+      MagmaEngine.get().getDatasource(source).getValueTables().forEach(table -> names.add(source + "." + table.getName()));
+    }
+    names.forEach(this::ensureTableValuesAccess);
+    return Lists.newArrayList(names);
+  }
+
+  /**
+   * Check that the tables can be written in the destination project, under the name that the copy command will give them.
+   */
+  protected void ensureDestinationWriteAccess(String destination, @Nullable String destinationTableName, List<String> tables) {
+    ensureDatasourceWriteAccess(destination);
+    // the copy command ignores the new name when there are several tables
+    ensureTableWriteAccess(destination, destinationTableName != null && tables.size() == 1
+        ? List.of(destinationTableName)
+        : tables.stream().map(table -> MagmaEngineTableResolver.valueOf(table).getTableName()).toList());
+  }
+
   protected void ensureTableValuesAccess(String table) {
     MagmaEngineReferenceResolver resolver = MagmaEngineTableResolver.valueOf(table);
     if(!SecurityUtils.getSubject().isPermitted("rest:/datasource/" + resolver.getDatasourceName() + "/table/" +
         resolver.getTableName() + "/valueSet:GET:GET/GET")) {
       throw new InvalidRequestException("AccessDeniedToTableValues", table);
     }
-  }
-
-  protected void ensureTableWriteAccess(String datasource, String table) {
-    ensureTableWriteAccess(datasource, Lists.newArrayList(table));
   }
 
   protected void ensureTableWriteAccess(String datasource, List<String> tables) {

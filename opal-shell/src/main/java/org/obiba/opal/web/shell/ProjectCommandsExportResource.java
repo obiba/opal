@@ -27,6 +27,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 @Scope("request")
 @Path("/project/{name}/commands/_export")
@@ -60,17 +62,17 @@ public class ProjectCommandsExportResource extends AbstractProjectCommandsResour
 
     String commandName = "export";
 
-    for(String table : options.getTablesList()) {
-      ensureTableValuesAccess(table);
-    }
+    List<String> tables = resolveReadableTables(options.hasSource() ? options.getSource() : null, options.getTablesList());
 
     if(options.hasDestination()) {
-      ensureDatasourceWriteAccess(options.getDestination());
+      ensureDestinationWriteAccess(options.getDestination(),
+          options.hasDestinationTableName() ? options.getDestinationTableName() : null, tables);
     } else if(options.hasOut() && !options.getFormat().equalsIgnoreCase("jdbc") && !options.getOut().trim().startsWith("{")) {
       ensureFileWriteAccess(options.getOut());
     }
 
-    CopyCommandOptions copyOptions = new ExportCommandOptionsDtoImpl(opalFileSystemService, options);
+    CopyCommandOptions copyOptions = new ExportCommandOptionsDtoImpl(opalFileSystemService,
+        options.toBuilder().clearSource().clearTables().addAllTables(tables).build());
     Command<CopyCommandOptions> copyCommand = commandRegistry.newCommand(commandName);
     copyCommand.setOptions(copyOptions);
 
