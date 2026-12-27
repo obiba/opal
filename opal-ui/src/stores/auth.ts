@@ -10,6 +10,12 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdministrator = ref(false);
   const isAuditor = ref(false);
   const isDatashieldAdministrator = ref(false);
+  // can read the DataSHIELD profiles and their methods
+  const isDatashieldUser = ref(false);
+  // can read everything about DataSHIELD: options, packages, quotas, permissions
+  const canReadDatashieldAdministration = computed(
+    () => isAdministrator.value || isAuditor.value || isDatashieldAdministrator.value,
+  );
   const reAuthRequired = ref(false);
 
   const otpMessage = computed(
@@ -42,10 +48,13 @@ export const useAuthStore = defineStore('auth', () => {
       api
         .options('/datashield/profiles')
         .then((response) => {
-          isDatashieldAdministrator.value = (response.headers['allow'] || '').includes('POST');
+          const headers = response.headers['allow'] || '';
+          isDatashieldAdministrator.value = headers.includes('POST');
+          isDatashieldUser.value = headers.includes('GET');
         })
         .catch(() => {
           isDatashieldAdministrator.value = false;
+          isDatashieldUser.value = false;
         }),
     ]);
   }
@@ -127,6 +136,8 @@ export const useAuthStore = defineStore('auth', () => {
     isAdministrator,
     isAuditor,
     isDatashieldAdministrator,
+    isDatashieldUser,
+    canReadDatashieldAdministration,
     otpMessage,
     reAuthRequired,
     signin,

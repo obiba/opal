@@ -17,6 +17,7 @@ import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.UriInfo;
+import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.jboss.resteasy.core.ResourceMethodInvoker;
@@ -79,21 +80,24 @@ public class AuthorizationInterceptorTest {
   }
 
   @Test
-  public void defaultOptionsKeepsTheAllowHeaderOfTheExceptionMapper() {
+  public void defaultOptionsOnlyAllowsThePermittedMethods() {
     Subject subject = createNiceMock(Subject.class);
+    expect(subject.isAuthenticated()).andReturn(true).anyTimes();
+    expect(subject.getPrincipals()).andReturn(new SimplePrincipalCollection("dsuser", "opal-user-realm")).anyTimes();
+    expect(subject.isPermitted("rest:/datashield/profiles:GET")).andReturn(true).anyTimes();
     replay(subject);
     ThreadContext.bind(subject);
     MultivaluedMap<String, Object> headers = new MultivaluedHashMap<>();
-    headers.putSingle("Allow", "GET, POST, OPTIONS");
+    headers.putSingle("Allow", "HEAD, POST, GET, OPTIONS");
     ContainerResponseContext response = createNiceMock(ContainerResponseContext.class);
     expect(response.getHeaders()).andReturn(headers).anyTimes();
-    expect(response.getHeaderString("Allow")).andReturn("GET, POST, OPTIONS").anyTimes();
+    expect(response.getHeaderString("Allow")).andReturn("HEAD, POST, GET, OPTIONS").anyTimes();
     replay(response);
 
-    new AuthorizationInterceptor().postProcess(null, null, requestWithHeaders(HttpMethod.OPTIONS, "/datasource/ds/_sql"),
+    new AuthorizationInterceptor().postProcess(null, null, requestWithHeaders(HttpMethod.OPTIONS, "/datashield/profiles"),
         response);
 
-    assertEquals("GET, POST, OPTIONS", headers.getFirst("Allow"));
+    assertEquals("GET, OPTIONS", headers.getFirst("Allow"));
   }
 
   private Subject bindAuthenticatedSubject() {

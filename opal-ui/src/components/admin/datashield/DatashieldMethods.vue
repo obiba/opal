@@ -200,6 +200,7 @@ const columns = computed(() => [
 ]);
 
 function isEditable(row: DataShieldMethodDto) {
+  if (!authStore.isDatashieldAdministrator) return false;
   if (getType(row) === 'r_script') return true;
   return getPackageVersion(row) === '';
 }

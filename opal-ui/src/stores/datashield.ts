@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { api, u } from 'src/boot/api';
+import { useAuthStore } from 'src/stores/auth';
 import type { RPackageDto } from 'src/models/OpalR';
 import type { DataShieldProfileDto, DataShieldMethodDto, DataShieldROptionDto } from 'src/models/DataShield';
 
@@ -53,6 +54,7 @@ export const useDatashieldStore = defineStore('datashield', () => {
   }
 
   async function loadOptions(): Promise<DataShieldROptionDto[]> {
+    if (!useAuthStore().canReadDatashieldAdministration) return [];
     return api
       .get('/datashield/options', { params: { profile: profile.value.name } })
       .then((response) => response.data);

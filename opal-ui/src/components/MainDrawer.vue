@@ -62,7 +62,7 @@
         </q-item-section>
       </q-item>
       <q-item
-        v-if="authStore.isAdministrator || authStore.isAuditor || authStore.isDatashieldAdministrator"
+        v-if="authStore.canReadDatashieldAdministration || authStore.isDatashieldUser"
         to="/admin"
       >
         <q-item-section avatar>

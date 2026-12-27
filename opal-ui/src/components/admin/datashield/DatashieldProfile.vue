@@ -18,7 +18,7 @@
       <q-icon name="warning" />
       {{ t('datashield.profile_missing_cluster') }}
     </div>
-    <div class="row q-col-gutter-md q-mb-md">
+    <div v-if="authStore.isDatashieldAdministrator" class="row q-col-gutter-md q-mb-md">
       <div class="col-md-6 col-xs-12">
         <div class="text-bold q-mb-md" style="font-size: larger">{{ t('status') }}</div>
         <div class="q-mb-md">
@@ -26,7 +26,6 @@
             v-model="enabled"
             :label="t('datashield.profile_status_toggle')"
             left-label
-            :disable="!authStore.isDatashieldAdministrator"
             @update:model-value="datashieldStore.updateProfileStatus(enabled)"
           />
         </div>
@@ -38,7 +37,6 @@
           v-model="restricted"
           :label="t('datashield.profile_access_toggle')"
           left-label
-          :disable="!authStore.isDatashieldAdministrator"
           @update:model-value="datashieldStore.applyProfileAccess(!profile.restrictedAccess)"
         />
         <div v-if="profile?.restrictedAccess">
@@ -62,7 +60,7 @@
     <div class="text-help q-mb-md">
       {{ t('datashield.profile_settings_help') }}
     </div>
-    <div v-if="!missingCluster" class="q-mb-md">
+    <div v-if="authStore.isDatashieldAdministrator && !missingCluster" class="q-mb-md">
       <q-btn
         color="primary"
         text-color="white"
@@ -70,7 +68,6 @@
         :label="t('initialize')"
         :title="t('datashield.settings_init')"
         size="sm"
-        :disable="!authStore.isDatashieldAdministrator"
         @click="onShowInitSettings"
       />
     </div>
@@ -81,14 +78,14 @@
       <q-tabs v-model="tab" dense class="text-grey" active-color="primary" indicator-color="primary" align="justify">
         <q-tab name="aggregate" :label="t('aggregate')" />
         <q-tab name="assign" :label="t('assign')" />
-        <q-tab name="options" :label="t('options')" />
+        <q-tab v-if="authStore.canReadDatashieldAdministration" name="options" :label="t('options')" />
       </q-tabs>
       <q-separator />
       <q-tab-panels v-model="tab">
         <q-tab-panel v-for="env in ['aggregate', 'assign']" :key="env" :name="env">
           <datashield-methods :env="env" />
         </q-tab-panel>
-        <q-tab-panel name="options">
+        <q-tab-panel v-if="authStore.canReadDatashieldAdministration" name="options">
           <datashield-options />
         </q-tab-panel>
       </q-tab-panels>

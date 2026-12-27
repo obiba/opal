@@ -153,19 +153,6 @@ const results = ref<QueryResultDto>();
 const itemResults = computed(() => (results.value?.hits as ItemFieldsResultDto[]) || []);
 
 onMounted(() => {
-  router.beforeEach((to, from, next) => {
-    const isDatashieldPath = to.path === '/admin' || to.path.startsWith('/admin/datashield');
-    if (
-      to.path.startsWith('/admin') &&
-      !authStore.isAdministrator &&
-      !authStore.isAuditor &&
-      !(authStore.isDatashieldAdministrator && isDatashieldPath)
-    ) {
-      next('/');
-    } else {
-      next();
-    }
-  });
   authStore
     .userProfile()
     .then(() => {

@@ -120,6 +120,7 @@ export const useRStore = defineStore('r', () => {
     workspaces,
     reset,
     initR,
+    initClusters,
     clearRCache,
     getRPackages,
     startRServer,
