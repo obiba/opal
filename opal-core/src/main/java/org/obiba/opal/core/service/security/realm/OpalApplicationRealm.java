@@ -59,7 +59,7 @@ public class OpalApplicationRealm extends OpalBaseRealm implements InitializingB
         x509Cert.verify(certificate.getPublicKey());
         SubjectCredentials sc = subjectCredentialsService.getSubjectCredentialsByCertificateAlias(certificateAlias);
 
-        if (sc != null) {
+        if (sc != null && sc.isEnabled()) {
           SimplePrincipalCollection principals = new SimplePrincipalCollection();
           principals.add(sc.getName(), getName());
           principals.add(x509Token.getPrincipal(), getName());

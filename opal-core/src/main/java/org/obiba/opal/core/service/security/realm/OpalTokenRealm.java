@@ -16,12 +16,14 @@ import org.apache.shiro.authz.SimpleAuthorizationInfo;
 import org.apache.shiro.realm.AuthorizingRealm;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.SimplePrincipalCollection;
+import org.obiba.opal.core.domain.security.SubjectCredentials;
 import org.obiba.opal.core.domain.security.SubjectProfile;
 import org.obiba.opal.core.domain.security.SubjectToken;
 import org.obiba.opal.core.service.NoSuchSubjectProfileException;
 import org.obiba.opal.core.service.NoSuchSubjectTokenException;
 import org.obiba.opal.core.service.SubjectProfileService;
 import org.obiba.opal.core.service.SubjectTokenService;
+import org.obiba.opal.core.service.security.SubjectCredentialsService;
 import org.obiba.shiro.authc.HttpHeaderAuthenticationToken;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,10 +45,14 @@ public class OpalTokenRealm extends AuthorizingRealm implements InitializingBean
 
   private final SubjectProfileService subjectProfileService;
 
+  private final SubjectCredentialsService subjectCredentialsService;
+
   @Autowired
-  public OpalTokenRealm(SubjectTokenService subjectTokenService, SubjectProfileService subjectProfileService) {
+  public OpalTokenRealm(SubjectTokenService subjectTokenService, SubjectProfileService subjectProfileService,
+                        SubjectCredentialsService subjectCredentialsService) {
     this.subjectTokenService = subjectTokenService;
     this.subjectProfileService = subjectProfileService;
+    this.subjectCredentialsService = subjectCredentialsService;
   }
 
   @Override
@@ -67,6 +73,11 @@ public class OpalTokenRealm extends AuthorizingRealm implements InitializingBean
       SubjectToken subToken = subjectTokenService.getToken(tokenId);
       if (!subjectTokenService.getTokenTimestamps(subToken).isActive()) {
         throw new ExpiredCredentialsException("Personal access token is inactive");
+      }
+      // no credentials when the subject is only known by an external identity provider
+      SubjectCredentials credentials = subjectCredentialsService.getSubjectCredentials(subToken.getPrincipal());
+      if (credentials != null && !credentials.isEnabled()) {
+        throw new DisabledAccountException("Account of personal access token is disabled");
       }
       subjectTokenService.touchToken(subToken);
       SubjectProfile subProfile = subjectProfileService.getProfile(subToken.getPrincipal());

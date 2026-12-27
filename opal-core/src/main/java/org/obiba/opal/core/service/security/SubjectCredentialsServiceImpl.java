@@ -28,6 +28,7 @@ import org.obiba.opal.core.service.NoSuchSubjectProfileException;
 import org.obiba.opal.core.service.SubjectProfileService;
 import org.obiba.opal.core.service.security.event.GroupDeletedEvent;
 import org.obiba.opal.core.service.security.event.SubjectCredentialsDeletedEvent;
+import org.obiba.opal.core.service.security.event.SubjectCredentialsDisabledEvent;
 import org.obiba.opal.core.service.security.realm.OpalApplicationRealm;
 import org.obiba.opal.core.service.security.realm.OpalUserRealm;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -128,6 +129,9 @@ public class SubjectCredentialsServiceImpl implements SubjectCredentialsService 
     persist(subjectCredentials, ensureCredentials(subjectCredentials, existing));
     if (newSubject) {
       ensureProfile(subjectCredentials);
+    }
+    if (!subjectCredentials.isEnabled()) {
+      eventBus.post(new SubjectCredentialsDisabledEvent(subjectCredentials));
     }
   }
 
