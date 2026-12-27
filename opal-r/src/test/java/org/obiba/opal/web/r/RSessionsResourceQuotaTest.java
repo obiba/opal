@@ -68,6 +68,17 @@ public class RSessionsResourceQuotaTest {
   }
 
   @Test
+  public void test_an_invalid_workspace_name_is_refused_before_the_session_is_created() {
+    try {
+      resource.newRSession(null, "../ws", "default", false);
+      fail("an invalid workspace name must be refused");
+    } catch (IllegalArgumentException e) {
+      // expected
+    }
+    verify(rSessionManager, never()).newSubjectRSession(any(RServerProfile.class), anyString(), any());
+  }
+
+  @Test
   public void test_a_session_is_created_when_the_quota_allows_it() {
     RServerSession rSession = rSession();
     when(rSessionManager.newSubjectRSession(any(RServerProfile.class), anyString(), any())).thenReturn(rSession);
