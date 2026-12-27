@@ -10,6 +10,7 @@
 
 package org.obiba.opal.r.magma;
 
+import org.obiba.opal.spi.r.RUtils;
 import org.obiba.opal.spi.r.RRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,8 +56,8 @@ class ValueTableDataFrameRConverter extends ValueTableTibbleRConverter {
   @Override
   public void doAssign(String symbol, String path) {
     super.doAssign(symbol, path);
-    String escapedSymbol = getSymbol().replace("'", "\\'");
-    String escapedSymbolBack = symbol.replace("`", "``");
+    String escapedSymbol = RUtils.normalizeLabel(getSymbol());
+    String escapedSymbolBack = RUtils.normalizeName(symbol);
 
     if (withFactors) {
       try (InputStream is = new ClassPathResource(WITH_FACTORS_SCRIPT).getInputStream();) {
@@ -84,7 +85,7 @@ class ValueTableDataFrameRConverter extends ValueTableTibbleRConverter {
       magmaAssignROperation.doEval(String.format("base::unlink('%s')", AS_DF_NO_FACTORS_SCRIPT));
     }
     if (!useTibble && !withIdColumn()) {
-      String escapedIdColumnName = getIdColumnName().replace("'", "\\'");
+      String escapedIdColumnName = RUtils.normalizeLabel(getIdColumnName());
       magmaAssignROperation.doEval(String.format("rownames(`%s`) <- `%s`[['%s']]", escapedSymbolBack, escapedSymbolBack, escapedIdColumnName));
       magmaAssignROperation.doEval(String.format("`%s`['%s'] <- NULL", escapedSymbolBack, escapedIdColumnName));
     }

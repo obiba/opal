@@ -1,6 +1,7 @@
 package org.obiba.opal.r.service.tasks;
 
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.collect.Lists;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.TrueFileFilter;
@@ -161,7 +162,7 @@ public final class SubjectRSessions implements Iterable<RServerSession> {
       if (!R_IMAGE_FILE_ENC.equals(destination) && !R_IMAGE_FILE.equals(destination)) {
         if (destination.contains("/")) {
           // make sure destination directory exists
-          String escapedDestination = destination.substring(0, destination.lastIndexOf("/")).replace("'", "\\'");
+          String escapedDestination = RUtils.normalizeLabel(destination.substring(0, destination.lastIndexOf("/")));
           String rscript = String.format("base::dir.create('%s', showWarnings=FALSE, recursive=TRUE)", escapedDestination);
           RScriptROperation rop = new RScriptROperation(rscript, false);
           rSession.execute(rop);

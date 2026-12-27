@@ -10,6 +10,7 @@
 
 package org.obiba.opal.spi.r.datasource.magma;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import org.obiba.magma.*;
@@ -377,7 +378,7 @@ class ResourceVectorSummarySource implements VectorSummarySource {
   private void assignIds() {
     String idsVector = StreamSupport.stream(entities.spliterator(), false)
         .map(e -> (RVariableEntity) e)
-        .map(e -> e.isNumeric() ? e.getRIdentifier() : String.format("\"%s\"", e.getRIdentifier()))
+        .map(e -> e.isNumeric() ? e.getRIdentifier() : String.format("'%s'", RUtils.normalizeLabel(e.getRIdentifier())))
         .collect(Collectors.joining(","));
     idsVector = String.format("c(%s)", idsVector);
     execute(String.format("is.null(base::assign(\"%s\", %s))", idsSymbol, idsVector));
@@ -396,11 +397,11 @@ class ResourceVectorSummarySource implements VectorSummarySource {
   }
 
   private String getColumnName() {
-    return resourceVariableValueSource.getValueTable().getColumnName(resourceVariableValueSource.getVariable());
+    return RUtils.normalizeName(resourceVariableValueSource.getValueTable().getColumnName(resourceVariableValueSource.getVariable()));
   }
 
   private String getIdColumn() {
-    return resourceVariableValueSource.getValueTable().getIdColumn();
+    return RUtils.normalizeName(resourceVariableValueSource.getValueTable().getIdColumn());
   }
 
   private String getTibbleStatement(String columnName) {
@@ -439,7 +440,9 @@ class ResourceVectorSummarySource implements VectorSummarySource {
     if (categories != null) {
       String missings = categories.stream()
           .filter(Category::isMissing)
-          .map(Category::getName).collect(Collectors.joining(", "));
+          .map(Category::getName)
+          .map(name -> RUtils.isLiteral(name) ? name : String.format("'%s'", RUtils.normalizeLabel(name)))
+          .collect(Collectors.joining(", "));
       if (!Strings.isNullOrEmpty(missings)) {
         filterStatement = String.format("%%>%% filter(!(`%s` %%in%% c(%s)))", columnName, missings);
       }

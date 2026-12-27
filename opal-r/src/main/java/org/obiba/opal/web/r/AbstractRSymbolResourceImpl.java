@@ -9,6 +9,7 @@
  */
 package org.obiba.opal.web.r;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Strings;
 import jakarta.ws.rs.BadRequestException;
 import org.obiba.opal.core.service.DataExportService;
@@ -110,7 +111,7 @@ public abstract class AbstractRSymbolResourceImpl implements RSymbolResource {
 
   @Override
   public Response putRScript(UriInfo uri, String script, boolean async) throws Exception {
-    String escapedSymbol = name.replace("'", "\\'");
+    String escapedSymbol = RUtils.normalizeLabel(name);
     RScriptROperation rop = new RScriptROperation(String.format("is.null(base::assign('%s', %s))", escapedSymbol, script));
     rop.setIgnoreResult(true);
     return assignSymbol(uri, rop, async);
@@ -141,7 +142,7 @@ public abstract class AbstractRSymbolResourceImpl implements RSymbolResource {
   @Override
   public Response rm() {
     try {
-      String escapedName = name.replace("`", "``");
+      String escapedName = RUtils.normalizeName(name);
       rSession.execute(new RScriptROperation("base::rm(`" + escapedName + "`)"));
       rSession.execute(new RScriptROperation("base::gc()"));
     } catch (Exception e) {

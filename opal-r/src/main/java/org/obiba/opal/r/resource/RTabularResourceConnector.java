@@ -114,7 +114,7 @@ public class RTabularResourceConnector implements TabularResourceConnector, IRTa
 
   @Override
   public boolean isMultilines(String idColumn) {
-    String cmd = String.format(".resource.is_multilines(%s, '%s')", getSymbol(), idColumn);
+    String cmd = String.format(".resource.is_multilines(%s, '%s')", getSymbol(), RUtils.normalizeLabel(idColumn));
     RServerResult result = execute(cmd);
     return result.asLogical();
   }
@@ -277,7 +277,7 @@ public class RTabularResourceConnector implements TabularResourceConnector, IRTa
     @Override
     public int getLength(boolean distinct) {
       try {
-        RServerResult result = execute(String.format("%s %%>%% distinct(`%s`) %%>%% summarise(n = n()) %%>%% pull()", TIBBLE_SYMBOL, getName()));
+        RServerResult result = execute(String.format("%s %%>%% distinct(`%s`) %%>%% summarise(n = n()) %%>%% pull()", TIBBLE_SYMBOL, RUtils.normalizeName(getName())));
         return result.asIntegers()[0];
       } catch (Exception e) {
         log.warn("Resource vector length failed", e);
@@ -287,12 +287,12 @@ public class RTabularResourceConnector implements TabularResourceConnector, IRTa
 
     @Override
     public List<Value> asVector(ValueType valueType, boolean distinct, int offset, int limit) {
-      String cmd = distinct ? String.format("%s %%>%% distinct(`%s`)", TIBBLE_SYMBOL, getName()) : TIBBLE_SYMBOL;
+      String cmd = distinct ? String.format("%s %%>%% distinct(`%s`)", TIBBLE_SYMBOL, RUtils.normalizeName(getName())) : TIBBLE_SYMBOL;
       if (offset == 0 && limit < 0) {
-        cmd = String.format("%s %%>%% pull(`%s`)", cmd, getName());
+        cmd = String.format("%s %%>%% pull(`%s`)", cmd, RUtils.normalizeName(getName()));
       } else {
         cmd = String.format("%s %%>%% filter(between(row_number(), %s, %s)) %%>%% pull(`%s`)",
-            cmd, offset + 1, limit < 0 ? "n()" : offset + limit, getName());
+            cmd, offset + 1, limit < 0 ? "n()" : offset + limit, RUtils.normalizeName(getName()));
       }
       RServerResult vector = execute(cmd);
       if (vector.isList()) {
@@ -308,7 +308,7 @@ public class RTabularResourceConnector implements TabularResourceConnector, IRTa
     public List<Value> asVector(ValueType valueType, String idColumn, Iterable<VariableEntity> entities) {
       String idsSymbol = "ids_" + Math.abs(new Random().nextInt());
       assignIds(entities, idsSymbol);
-      String cmd = String.format("%s %%>%% filter(`%s` %%in%% %s) %%>%% pull(`%s`)", TIBBLE_SYMBOL, idColumn, idsSymbol, getName());
+      String cmd = String.format("%s %%>%% filter(`%s` %%in%% %s) %%>%% pull(`%s`)", TIBBLE_SYMBOL, RUtils.normalizeName(idColumn), idsSymbol, RUtils.normalizeName(getName()));
       RServerResult vector = execute(cmd);
       rmIds(idsSymbol);
       if (vector.isList()) {
@@ -335,15 +335,15 @@ public class RTabularResourceConnector implements TabularResourceConnector, IRTa
     private void assignIds(Iterable<VariableEntity> entities, String idsSymbol) {
       String idsVector = StreamSupport.stream(entities.spliterator(), false)
           .map(e -> (RVariableEntity) e)
-          .map(e -> e.isNumeric() ? e.getRIdentifier() : String.format("'%s'", e.getRIdentifier().replace("'", "\\'")))
+          .map(e -> e.isNumeric() ? e.getRIdentifier() : String.format("'%s'", RUtils.normalizeLabel(e.getRIdentifier())))
           .collect(Collectors.joining(","));
       idsVector = String.format("c(%s)", idsVector);
-      String escapedIdsSymbol = idsSymbol.replace("'", "\\'");
+      String escapedIdsSymbol = RUtils.normalizeLabel(idsSymbol);
       execute(String.format("base::assign('%s', %s)", escapedIdsSymbol, idsVector));
     }
 
     private void rmIds(String idsSymbol) {
-      String escapedIdsSymbol = idsSymbol.replace("'", "\\'");
+      String escapedIdsSymbol = RUtils.normalizeLabel(idsSymbol);
       execute(String.format("base::rm('%s')", escapedIdsSymbol));
     }
 

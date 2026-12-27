@@ -9,6 +9,7 @@
  */
 package org.obiba.opal.web.r;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Strings;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
@@ -126,7 +127,7 @@ public class OpalRSessionResourceImpl extends AbstractRSessionResource implement
     if (destination.startsWith("/")) destination = destination.substring(1);
     if (destination.contains("/")) {
       // make sure destination directory exists
-      String escapedDestination = destination.substring(0, destination.lastIndexOf("/")).replace("'", "\\'");
+      String escapedDestination = RUtils.normalizeLabel(destination.substring(0, destination.lastIndexOf("/")));
       String rscript = String.format("base::dir.create('%s', showWarnings=FALSE, recursive=TRUE)", escapedDestination);
       RScriptROperation rop = new RScriptROperation(rscript, false);
       getRServerSession().execute(rop);

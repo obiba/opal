@@ -41,7 +41,7 @@ public class FolderReadROperation extends AbstractROperation {
   public void doWithConnection() {
     try {
       // note: hidden files won't be read, folders are excluded, no recursion
-      String escapedFolderName = folderName.replace("'", "\\'");
+      String escapedFolderName = RUtils.normalizeLabel(folderName);
       String[] fileNames = eval(String.format("base::list.files(path='%s')", escapedFolderName), false).asStrings();
       Set<String> dirNames = Sets.newHashSet(eval(String.format("list.dirs(path='%s', recursive = FALSE, full.names = FALSE)", escapedFolderName), false).asStrings());
       for (String fileName : fileNames) {

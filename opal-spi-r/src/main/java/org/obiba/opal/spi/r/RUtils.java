@@ -14,8 +14,12 @@ import org.apache.commons.lang3.LocaleUtils;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public class RUtils {
+
+  private static final Pattern LITERAL = Pattern.compile(
+      "[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?|[+-]?Inf|NaN|NA|TRUE|FALSE|T|F");
 
   /**
    * Make the R symbol corresponding to the provided string.
@@ -69,12 +73,32 @@ public class RUtils {
   }
 
   /**
-   * Escape some special characters.
+   * Escape a text to be inserted in a single-quoted R string.
    *
    * @param label
    * @return
    */
   public static String normalizeLabel(String label) {
     return label.replace("\\", "\\\\").replace("'", "\\'");
+  }
+
+  /**
+   * Escape a name to be inserted between backticks in R code.
+   *
+   * @param name
+   * @return
+   */
+  public static String normalizeName(String name) {
+    return name.replace("\\", "\\\\").replace("`", "\\`");
+  }
+
+  /**
+   * Check that a text can be inserted unquoted in R code, as a number or a logical.
+   *
+   * @param value
+   * @return
+   */
+  public static boolean isLiteral(String value) {
+    return LITERAL.matcher(value).matches();
   }
 }

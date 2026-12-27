@@ -11,6 +11,7 @@
 package org.obiba.opal.r;
 
 import org.obiba.opal.spi.r.AbstractROperation;
+import org.obiba.opal.spi.r.RUtils;
 
 import java.io.File;
 
@@ -25,6 +26,6 @@ public class InstallLocalPackageOperation extends AbstractROperation {
   @Override
   protected void doWithConnection() {
     writeFile(archiveFile.getName(), archiveFile);
-    eval(String.format("install.packages('%s', repos = NULL, type ='source')", archiveFile.getName()));
+    eval(String.format("install.packages('%s', repos = NULL, type ='source')", RUtils.normalizeLabel(archiveFile.getName())));
   }
 }

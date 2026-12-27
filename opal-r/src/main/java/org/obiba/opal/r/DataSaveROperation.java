@@ -9,6 +9,7 @@
  */
 package org.obiba.opal.r;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import org.obiba.opal.spi.r.AbstractROperation;
@@ -119,11 +120,11 @@ public class DataSaveROperation extends AbstractROperation {
     ensurePackage("tibble");
     eval("library(tibble)", false);
     // ensure symbol refers to a tibble
-    boolean isTibble = eval(String.format("is.tibble(`%s`)", symbol), false).asLogical();
+    boolean isTibble = eval(String.format("is.tibble(`%s`)", RUtils.normalizeName(symbol)), false).asLogical();
     if (!isTibble) {
       throw new IllegalArgumentException(symbol + " is not a tibble.");
     }
-    eval(String.format("base::is.null(%s)", writeCmd.getCommand(symbol, path)), false);
+    eval(String.format("base::is.null(%s)", writeCmd.getCommand(RUtils.normalizeName(symbol), RUtils.normalizeLabel(path))), false);
   }
 
   private String prepareDestinationInR() {
@@ -131,7 +132,7 @@ public class DataSaveROperation extends AbstractROperation {
     if (path.startsWith("/")) path = destination.substring(1);
     if (path.contains("/")) {
       // make sure destination directory exists
-      String escapedPath = path.substring(0, path.lastIndexOf("/")).replace("'", "\\'");
+      String escapedPath = RUtils.normalizeLabel(path.substring(0, path.lastIndexOf("/")));
       String rscript = String.format("base::dir.create('%s', showWarnings=FALSE, recursive=TRUE)", escapedPath);
       eval(rscript, false);
     }

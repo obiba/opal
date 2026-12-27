@@ -11,6 +11,7 @@
 package org.obiba.opal.spi.r.datasource.magma;
 
 
+import org.obiba.opal.spi.r.RUtils;
 import org.obiba.magma.VariableEntity;
 import org.obiba.opal.spi.r.RServerResult;
 
@@ -31,9 +32,9 @@ class RValueSetFetcher {
   RServerResult getResult(VariableEntity entity) {
     RVariableEntity re = table.getRVariableEntity(entity);
     String rid = re.getRIdentifier();
-    if (!re.isNumeric()) rid = String.format("'%s'", rid);
+    if (!re.isNumeric()) rid = String.format("'%s'", RUtils.normalizeLabel(rid));
     // subset tibble: get the row(s) matching the entity id (result is a tibble)
-    String cmd = String.format("haven::zap_labels(tibble::as_tibble(`%s` %%>%% filter(`%s` == %s)))", table.getSymbol(), table.getIdColumn(), rid);
+    String cmd = String.format("haven::zap_labels(tibble::as_tibble(`%s` %%>%% filter(`%s` == %s)))", RUtils.normalizeName(table.getSymbol()), RUtils.normalizeName(table.getIdColumn()), rid);
     return table.execute(cmd);
   }
 
@@ -43,12 +44,12 @@ class RValueSetFetcher {
         .map(e -> {
           RVariableEntity re = table.getRVariableEntity(e);
           String rid = re.getRIdentifier();
-          if (!re.isNumeric()) rid = String.format("'%s'", rid);
+          if (!re.isNumeric()) rid = String.format("'%s'", RUtils.normalizeLabel(rid));
           return rid;
         })
         .collect(Collectors.joining(","));
     // subset tibble: get the row(s) matching the entity ids (result is a tibble)
-    String cmd = String.format("haven::zap_labels(tibble::as_tibble(`%s` %%>%% filter(`%s` %%in%% c(%s))))", table.getSymbol(), table.getIdColumn(), ids);
+    String cmd = String.format("haven::zap_labels(tibble::as_tibble(`%s` %%>%% filter(`%s` %%in%% c(%s))))", RUtils.normalizeName(table.getSymbol()), RUtils.normalizeName(table.getIdColumn()), ids);
     return table.execute(cmd);
   }
 

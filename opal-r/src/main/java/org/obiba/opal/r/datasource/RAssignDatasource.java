@@ -227,7 +227,7 @@ public class RAssignDatasource extends CsvDatasource {
         ensurePackage("readr");
         ensurePackage("labelled");
         eval(String.format("base::source('%s')", COLS_FILE_NAME));
-        String escapedSymbol = getSymbol(tableName).replace("'", "\\'");
+        String escapedSymbol = RUtils.normalizeLabel(getSymbol(tableName));
         eval(String.format("base::is.null(base::assign('%s', readr::read_csv('%s', col_types = .cols)))", escapedSymbol, DATA_FILE_NAME));
         eval("base::rm(.cols)");
         eval(String.format("base::source('%s')", ATTR_FILE_NAME));
@@ -288,7 +288,7 @@ public class RAssignDatasource extends CsvDatasource {
         throw new MagmaRRuntimeException("Not able to write columns specification file: " + colsFile, e);
       }
       colsWriter.println(".cols <- readr::cols(");
-      colsWriter.print(String.format("  '%s' = col_character()", getEntityIdName(entityType)));
+      colsWriter.print(String.format("  '%s' = col_character()", normalize(getEntityIdName(entityType))));
       try {
         this.attributesWriter = new PrintWriter(new BufferedOutputStream(new FileOutputStream(attributesFile)));
       } catch (FileNotFoundException e) {
@@ -318,7 +318,7 @@ public class RAssignDatasource extends CsvDatasource {
       else
         type = "character";
       colsWriter.println(",");
-      colsWriter.print(String.format("  '%s' = col_%s()", variable.getName(), type));
+      colsWriter.print(String.format("  '%s' = col_%s()", normalize(variable.getName()), type));
     }
 
     private void writeVariableAttributes(Variable variable) {
@@ -328,13 +328,13 @@ public class RAssignDatasource extends CsvDatasource {
         String name = entry.getKey();
         String value = entry.getValue();
         if (!name.equals("class")) { // exclude class attribute as it is interpreted by R
-          attributesList.add(String.format("'%s' = '%s'", name, normalize(value)));
+          attributesList.add(String.format("'%s' = '%s'", normalize(name), normalize(value)));
         }
         // to help haven R package to write spss or stata formats
         if (name.equals("spss::format")) {
-          attributesList.add(String.format("'format.spss' = '%s'", value));
+          attributesList.add(String.format("'format.spss' = '%s'", normalize(value)));
         } else if (name.equals("stata::format")) {
-          attributesList.add(String.format("'format.stata' = '%s'", value));
+          attributesList.add(String.format("'format.stata' = '%s'", normalize(value)));
         }
       }
       // attributes from categories
@@ -364,7 +364,7 @@ public class RAssignDatasource extends CsvDatasource {
           if (!variable.getValueType().isDateTime()) {
             // obiba/opal#3829 enforce haven to read spss missings properly
             attributesWriter.println(String.format("class(`%s`[['%s']]) <- c('haven_labelled_spss', class(`%s`[['%s']]))",
-                getSymbol(tableName), variable.getName(), getSymbol(tableName), variable.getName()));
+                RUtils.normalizeName(getSymbol(tableName)), normalize(variable.getName()), RUtils.normalizeName(getSymbol(tableName)), normalize(variable.getName())));
           }
         }
         if (!variable.getValueType().isDateTime()) {
@@ -373,24 +373,24 @@ public class RAssignDatasource extends CsvDatasource {
       }
       // apply labelled first (as it overrides attributes)
       if (!Strings.isNullOrEmpty(labels)) {
-        attributesWriter.println(String.format("labelled::val_labels(`%s`[['%s']]) <- %s", getSymbol(tableName), variable.getName(), labels));
+        attributesWriter.println(String.format("labelled::val_labels(`%s`[['%s']]) <- %s", RUtils.normalizeName(getSymbol(tableName)), normalize(variable.getName()), labels));
       }
       // append additional attributes
       attributesList.add(String.format("'opal.value_type' = '%s'", variable.getValueType().getName()));
-      attributesList.add(String.format("'opal.entity_type' = '%s'", variable.getEntityType()));
+      attributesList.add(String.format("'opal.entity_type' = '%s'", normalize(variable.getEntityType())));
       if (!Strings.isNullOrEmpty(variable.getUnit()))
-        attributesList.add(String.format("'opal.unit' = '%s'", variable.getUnit()));
+        attributesList.add(String.format("'opal.unit' = '%s'", normalize(variable.getUnit())));
       if (!Strings.isNullOrEmpty(variable.getReferencedEntityType()))
-        attributesList.add(String.format("'opal.referenced_entity_type' = '%s'", variable.getReferencedEntityType()));
+        attributesList.add(String.format("'opal.referenced_entity_type' = '%s'", normalize(variable.getReferencedEntityType())));
       if (!Strings.isNullOrEmpty(variable.getMimeType()))
-        attributesList.add(String.format("'opal.mime_type' = '%s'", variable.getMimeType()));
+        attributesList.add(String.format("'opal.mime_type' = '%s'", normalize(variable.getMimeType())));
       attributesList.add(String.format("'opal.repeatable' = %s", variable.isRepeatable() ? "1" : "0"));
       if (!Strings.isNullOrEmpty(variable.getOccurrenceGroup()))
-        attributesList.add(String.format("'opal.occurrence_group' = '%s'", variable.getOccurrenceGroup()));
+        attributesList.add(String.format("'opal.occurrence_group' = '%s'", normalize(variable.getOccurrenceGroup())));
       attributesList.add(String.format("'opal.index' = %d", variable.getIndex()));
       attributesList.add(String.format("'opal.nature' = '%s'", VariableNature.getNature(variable).name()));
       attributesWriter.println(String.format("base::attributes(`%s`[['%s']]) <- append(base::attributes(`%s`[['%s']]), list(%s))",
-          getSymbol(tableName), variable.getName(), getSymbol(tableName), variable.getName(), Joiner.on(", ").join(attributesList)));
+          RUtils.normalizeName(getSymbol(tableName)), normalize(variable.getName()), RUtils.normalizeName(getSymbol(tableName)), normalize(variable.getName()), Joiner.on(", ").join(attributesList)));
     }
 
     private List<String> getLabelledCategories(Variable variable, Collection<Category> categories) {
@@ -405,6 +405,12 @@ public class RAssignDatasource extends CsvDatasource {
         else
           value = "'" + normalize(cat.getName()) + "'";
         boolean isInteger = IntegerType.get().equals(variable.getValueType());
+        boolean isUnquoted = variable.getValueType().isNumeric() || BooleanType.get().equals(variable.getValueType());
+        // the integer suffix only applies to digits: NAL, InfL or TRUEL are R symbols
+        if (isUnquoted && (!RUtils.isLiteral(value) || isInteger && !value.matches(".*[0-9.]"))) {
+          log.warn("Variable {}: category '{}' is ignored, not a valid {} value.", variable.getName(), cat.getName(), variable.getValueType().getName());
+          continue;
+        }
         if (!cat.isMissing() || withMissings) // obiba/opal#3541
           labelledCat.add(String.format("'%s'=%s%s", label, value, isInteger ? "L" : ""));
       }

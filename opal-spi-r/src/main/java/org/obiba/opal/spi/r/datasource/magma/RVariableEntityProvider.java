@@ -10,6 +10,7 @@
 
 package org.obiba.opal.spi.r.datasource.magma;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -65,7 +66,7 @@ class RVariableEntityProvider implements VariableEntityProvider {
       entities = Lists.newArrayList();
       entitiesMap = Maps.newHashMap();
       initialiseIdColumn();
-      RServerResult idVector = valueTable.execute(String.format("`%s`$`%s`", valueTable.getSymbol(), idColumn));
+      RServerResult idVector = valueTable.execute(String.format("`%s`$`%s`", RUtils.normalizeName(valueTable.getSymbol()), RUtils.normalizeName(idColumn)));
       int length = idVector.length();
       try {
         if (idVector.isNumeric()) {
@@ -108,7 +109,7 @@ class RVariableEntityProvider implements VariableEntityProvider {
 
   private void initialiseIdColumn() {
     if (Strings.isNullOrEmpty(idColumn)) {
-      RServerResult colnames = valueTable.execute(String.format("colnames(`%s`)", valueTable.getSymbol()));
+      RServerResult colnames = valueTable.execute(String.format("colnames(`%s`)", RUtils.normalizeName(valueTable.getSymbol())));
       try {
         idColumn = colnames.asStrings()[0];
       } catch (Exception e) {
