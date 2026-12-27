@@ -18,6 +18,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Response;
 import org.obiba.magma.Datasource;
+import org.obiba.magma.MagmaEngine;
 import org.obiba.magma.ValueTable;
 import org.obiba.magma.support.MagmaEngineTableResolver;
 import org.obiba.opal.shell.commands.Command;
@@ -31,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
@@ -67,6 +69,17 @@ public class ProjectCommandsImportResource extends AbstractProjectCommandsResour
 
     if(!name.equals(options.getDestination())) {
       throw new InvalidRequestException("DataCanOnlyBeImportedInCurrentDatasource", name);
+    }
+
+    if (options.hasSource() && MagmaEngine.get().hasDatasource(options.getSource())) {
+      // the source has precedence over the tables
+      options = options.toBuilder().clearSource().clearTables()
+          .addAllTables(resolveReadableTables(options.getSource(), List.of())).build();
+    } else {
+      // the tables of a transient datasource are not subject to permissions
+      options.getTablesList().stream()
+          .filter(table -> MagmaEngine.get().hasDatasource(MagmaEngineTableResolver.valueOf(table).getDatasourceName()))
+          .forEach(this::ensureTableValuesAccess);
     }
 
     // check import does not override an existing but not visible table

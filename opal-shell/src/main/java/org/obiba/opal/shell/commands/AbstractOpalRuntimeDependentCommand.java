@@ -10,9 +10,14 @@
 package org.obiba.opal.shell.commands;
 
 import java.io.File;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
+import org.obiba.magma.Datasource;
+import org.obiba.magma.ValueTable;
+import org.obiba.magma.security.SecuredDatasource;
 import org.obiba.opal.core.cfg.OpalConfiguration;
 import org.obiba.opal.core.cfg.OpalConfigurationService;
 import org.obiba.opal.core.runtime.OpalFileSystemService;
@@ -56,6 +61,16 @@ public abstract class AbstractOpalRuntimeDependentCommand<T> extends AbstractCom
 
   public File getLocalFile(FileObject vsfFile) {
     return getOpalFileSystemService().getFileSystem().getLocalFile(vsfFile);
+  }
+
+  /**
+   * Names of all the tables of the datasource, including the ones that are not visible to the current user.
+   */
+  protected static Set<String> getAllTableNames(Datasource datasource) {
+    Datasource ds = datasource instanceof SecuredDatasource
+        ? ((SecuredDatasource) datasource).getWrappedDatasource()
+        : datasource;
+    return ds.getValueTables().stream().map(ValueTable::getName).collect(Collectors.toSet());
   }
 
   protected OpalConfiguration getOpalConfiguration() {

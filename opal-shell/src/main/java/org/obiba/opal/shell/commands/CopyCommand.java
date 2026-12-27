@@ -807,10 +807,14 @@ public class CopyCommand extends AbstractOpalRuntimeDependentCommand<CopyCommand
 
     private final Set<String> tables = Sets.newLinkedHashSet();
 
-    private List<String> tablesWithPermission = Lists.newArrayList();
+    // the owner of the job gets the permissions on the tables that it creates, not on the ones that already exist
+    private final Set<String> tablesWithPermission = Sets.newHashSet();
 
     private CopyProgressListener(int tableCount) {
       this.tableCount = tableCount;
+      if (options.isDestination()) {
+        tablesWithPermission.addAll(getAllTableNames(getDatasourceByName(options.getDestination())));
+      }
     }
 
     @Override

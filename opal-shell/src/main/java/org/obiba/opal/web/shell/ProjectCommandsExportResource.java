@@ -17,15 +17,22 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Response;
+import org.obiba.opal.core.domain.database.Database;
+import org.obiba.opal.core.runtime.OpalRuntime;
+import org.obiba.opal.core.service.database.DatabaseRegistry;
 import org.obiba.opal.shell.commands.Command;
 import org.obiba.opal.shell.commands.options.CopyCommandOptions;
 import org.obiba.opal.shell.web.ExportCommandOptionsDtoImpl;
 import org.obiba.opal.web.model.Commands;
 import org.obiba.opal.web.support.ConflictingRequestException;
+import org.obiba.opal.web.support.InvalidRequestException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Component
 @Scope("request")
@@ -38,6 +45,20 @@ public class ProjectCommandsExportResource extends AbstractProjectCommandsResour
 
   @PathParam("name")
   protected String name;
+
+  private DatabaseRegistry databaseRegistry;
+
+  private OpalRuntime opalRuntime;
+
+  @Autowired
+  public void setDatabaseRegistry(DatabaseRegistry databaseRegistry) {
+    this.databaseRegistry = databaseRegistry;
+  }
+
+  @Autowired
+  public void setOpalRuntime(OpalRuntime opalRuntime) {
+    this.opalRuntime = opalRuntime;
+  }
 
   @Override
   public String getName() {
@@ -58,23 +79,41 @@ public class ProjectCommandsExportResource extends AbstractProjectCommandsResour
   public Response exportData(Commands.ExportCommandOptionsDto options) {
     if (checkCommandIsBlocked(name, false)) throw new ConflictingRequestException("ProjectMomentarilyNotReloadable", name);
 
+    // before the command options are built, as this may create the output folder
+    if (options.hasDestination() && options.hasOut()) throw new InvalidRequestException("DestinationAndOutAreExclusive");
+
     String commandName = "export";
 
-    for(String table : options.getTablesList()) {
-      ensureTableValuesAccess(table);
-    }
+    List<String> tables = resolveReadableTables(options.hasSource() ? options.getSource() : null, options.getTablesList());
 
     if(options.hasDestination()) {
-      ensureDatasourceWriteAccess(options.getDestination());
-    } else if(options.hasOut() && !options.getFormat().equalsIgnoreCase("jdbc") && !options.getOut().trim().startsWith("{")) {
-      ensureFileWriteAccess(options.getOut());
+      ensureDestinationWriteAccess(options.getDestination(),
+          options.hasDestinationTableName() ? options.getDestinationTableName() : null, tables);
+    } else if(options.hasOut()) {
+      ensureOutWriteAccess(options.getFormat(), options.getOut());
     }
 
-    CopyCommandOptions copyOptions = new ExportCommandOptionsDtoImpl(opalFileSystemService, options);
+    CopyCommandOptions copyOptions = new ExportCommandOptionsDtoImpl(opalFileSystemService,
+        options.toBuilder().clearSource().clearTables().addAllTables(tables).build());
     Command<CopyCommandOptions> copyCommand = commandRegistry.newCommand(commandName);
     copyCommand.setOptions(copyOptions);
 
     return launchCommand(commandName, copyCommand);
+  }
+
+  /**
+   * The output is a database name, the parameters of a datasource plugin or a file path, depending on the format.
+   */
+  private void ensureOutWriteAccess(String format, String out) {
+    if (format.equalsIgnoreCase("jdbc")) {
+      // identifiers database is not listed
+      for (Database database : databaseRegistry.list(Database.Usage.EXPORT)) {
+        if (database.getName().equals(out)) return;
+      }
+      throw new InvalidRequestException("DatabaseExportNotAuthorized", out);
+    }
+    // a datasource plugin checks the files when resolving the paths found in its parameters
+    if (!opalRuntime.hasServicePlugin(format)) ensureFileWriteAccess(out);
   }
 
 }
