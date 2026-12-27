@@ -335,10 +335,12 @@ public class ImportCommand extends AbstractOpalRuntimeDependentCommand<ImportCom
 
     private final Set<String> tables = Sets.newLinkedHashSet();
 
-    private List<String> tablesWithPermission = Lists.newArrayList();
+    // the owner of the job gets the permissions on the tables that it creates, not on the ones that already exist
+    private final Set<String> tablesWithPermission = Sets.newHashSet();
 
     private ImportProgressListener(int tableCount) {
       this.tableCount = tableCount;
+      tablesWithPermission.addAll(getAllTableNames(MagmaEngine.get().getDatasource(options.getDestination())));
     }
 
     @Override

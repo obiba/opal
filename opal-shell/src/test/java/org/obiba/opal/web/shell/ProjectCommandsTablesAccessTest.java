@@ -33,8 +33,10 @@ import org.obiba.opal.fs.impl.DefaultOpalFileSystem;
 import org.obiba.opal.shell.CommandRegistry;
 import org.obiba.opal.shell.commands.Command;
 import org.obiba.opal.shell.commands.options.CopyCommandOptions;
+import org.obiba.opal.shell.commands.options.ImportCommandOptions;
 import org.obiba.opal.web.model.Commands.CopyCommandOptionsDto;
 import org.obiba.opal.web.model.Commands.ExportCommandOptionsDto;
+import org.obiba.opal.web.model.Commands.ImportCommandOptionsDto;
 import org.obiba.opal.web.support.InvalidRequestException;
 
 import java.io.File;
@@ -128,6 +130,37 @@ public class ProjectCommandsTablesAccessTest {
   }
 
   @Test
+  public void importOfProjectTablesRequiresTheValuesOfEachTable() {
+    allowImport();
+    allowOverwrite("b");
+    allowValues("a");
+    assertRefused("AccessDeniedToTableValues", () -> importData(ImportCommandOptionsDto.newBuilder().addTables("src.b")));
+    assertRefused("AccessDeniedToTableValues", () -> importData(ImportCommandOptionsDto.newBuilder().setSource("src")));
+
+    assertThat(importData(ImportCommandOptionsDto.newBuilder().addTables("src.a")).getTables()).containsOnly("src.a");
+
+    allowValues("b");
+    ImportCommandOptions options = importData(ImportCommandOptionsDto.newBuilder().setSource("src"));
+    assertThat(options.isSource()).isFalse();
+    assertThat(options.getTables()).containsOnly("src.a", "src.b");
+  }
+
+  @Test
+  public void importOfATransientSourceDoesNotRequireTheValues() {
+    String uid = MagmaEngine.get().addTransientDatasource(new AbstractDatasourceFactory() {
+      @Override
+      protected Datasource internalCreate() {
+        StaticDatasource datasource = new StaticDatasource(getName());
+        datasource.createWriter("c", "Participant");
+        return datasource;
+      }
+    });
+    allowImport();
+    assertThat(importData(ImportCommandOptionsDto.newBuilder().setSource(uid)).getSource()).isEqualTo(uid);
+    assertThat(importData(ImportCommandOptionsDto.newBuilder().addTables(uid + ".c")).getTables()).containsOnly(uid + ".c");
+  }
+
+  @Test
   public void copyOfATransientSourceIsRefused() {
     String uid = MagmaEngine.get().addTransientDatasource(new AbstractDatasourceFactory() {
       @Override
@@ -210,6 +243,29 @@ public class ProjectCommandsTablesAccessTest {
     };
     resource.name = "src";
     prepare(resource).copyData(options.setDestination("dest").build());
+  }
+
+  @SuppressWarnings("unchecked")
+  private ImportCommandOptions importData(ImportCommandOptionsDto.Builder options) {
+    ProjectCommandsImportResource resource = new ProjectCommandsImportResource() {
+      @Override
+      protected Response launchCommand(Command<?> command) {
+        return null;
+      }
+    };
+    resource.name = "dest";
+    Capture<ImportCommandOptions> imported = EasyMock.newCapture();
+    ProjectsState state = createMock(ProjectsState.class);
+    expect(state.getProjectState("dest")).andStubReturn(ProjectsState.State.READY.name());
+    Command<ImportCommandOptions> command = createMock(Command.class);
+    command.setOptions(capture(imported));
+    CommandRegistry registry = createMock(CommandRegistry.class);
+    expect(registry.<ImportCommandOptions>newCommand("import")).andStubReturn(command);
+    replay(state, command, registry);
+    resource.setProjectsState(state);
+    resource.setCommandRegistry(registry);
+    resource.importData(options.setDestination("dest").build());
+    return imported.getValue();
   }
 
   private void export(ExportCommandOptionsDto.Builder options) {
