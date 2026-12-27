@@ -44,6 +44,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -207,14 +208,34 @@ public class SpatialRealm extends AuthorizingRealm implements RolePermissionReso
    * /parent/kids
    * /parent/kid/1
    * </pre>
+   * This only applies to the keywords of the REST routes, at their position in the path: the other elements are names
+   * (of projects, tables, users etc.), and two names are never related.
    */
   static class RestSpace extends NodeSpace {
 
     private static final long serialVersionUID = -9002715059388992984L;
 
+    /**
+     * Paths, up to the keyword in its singular form, of the routes that also have a plural form. A new pair of routes
+     * has to be added here for a permission on one form to apply to the other.
+     */
+    private static final Pattern SINGULAR_ROUTES = Pattern.compile("/(" + String.join("|",
+        "project",
+        "project/[^/]+/(command|identifiers-mapping|resource|transient-datasource)",
+        "project/[^/]+/permissions/(resource|subject|table)",
+        "datasource",
+        "datasource/[^/]+/(table|view)",
+        "datasource/[^/]+/(table|view)/[^/]+/(valueSet|variable)",
+        "datasource-plugin",
+        "datashield/(package|profile|session)",
+        "r/session",
+        "service",
+        "service/r/quota",
+        "system/(database|subject-profile)") + ")");
+
     @Override
     protected double calculateDistance(Spatial s1, Spatial s2) {
-      Double d = super.calculateDistance(s1, s2);
+      double d = super.calculateDistance(s1, s2);
       if (Double.isNaN(d)) {
         // Check for plural form relation
         Node n1 = (Node) s1;
@@ -225,7 +246,7 @@ public class SpatialRealm extends AuthorizingRealm implements RolePermissionReso
           Node rhs = n2.getPath().get(i);
           if (!lhs.getPathElem().equals(rhs.getPathElem())) {
             // Check for plural form
-            return isPluralForm(lhs, rhs) ? 1 : d;
+            return isPluralRoute(lhs, rhs) || isPluralRoute(rhs, lhs) ? 1 : d;
           }
         }
       }
@@ -233,16 +254,12 @@ public class SpatialRealm extends AuthorizingRealm implements RolePermissionReso
     }
 
     /**
-     * Returns true when lhs is the plural form of rhs (or vice-versa), that is their node element text is identical
-     * except for an additional 's' in the other node.
-     *
-     * @param lhs
-     * @param rhs
+     * Returns true when the last element of the plural path is the one of the singular path with an additional 's', and
+     * this element is a route keyword.
      */
-    private boolean isPluralForm(Node lhs, Node rhs) {
-      String a = lhs.getPathElem();
-      String b = rhs.getPathElem();
-      return a.equals(b + 's') || b.equals(a + 's');
+    private boolean isPluralRoute(Node singular, Node plural) {
+      return plural.getPathElem().equals(singular.getPathElem() + 's')
+          && SINGULAR_ROUTES.matcher(singular.getPathString()).matches();
     }
   }
 }
