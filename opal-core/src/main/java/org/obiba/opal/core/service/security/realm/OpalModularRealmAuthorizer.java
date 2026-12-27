@@ -136,6 +136,8 @@ public class OpalModularRealmAuthorizer extends ModularRealmAuthorizer {
       switch (action) {
         case "PUT": return isUpdateProjectPermitted(principals);
         case "DELETE": return isDeleteProjectPermitted(principals);
+        // not an endpoint: tells whether the user administrates the project, what the token can do is checked on its own
+        case "POST": return true;
       }
       return false;
     }
