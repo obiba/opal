@@ -10,6 +10,7 @@
 package org.obiba.opal.web.magma;
 
 import jakarta.ws.rs.ForbiddenException;
+import jakarta.ws.rs.core.UriInfo;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 import org.junit.After;
@@ -17,11 +18,13 @@ import org.junit.Before;
 import org.junit.Test;
 import org.obiba.magma.Datasource;
 import org.obiba.magma.MagmaEngine;
+import org.obiba.magma.ValueTable;
 import org.obiba.magma.ValueTableStatus;
 import org.obiba.magma.ValueView;
 import org.obiba.magma.Variable;
 import org.obiba.magma.security.MagmaSecurityExtension;
 import org.obiba.magma.views.ViewManager;
+import org.obiba.opal.search.IndexManagerConfigurationService;
 import org.obiba.opal.web.magma.view.ValueViewDtoExtension;
 import org.obiba.opal.web.magma.view.ViewDtos;
 import org.obiba.opal.web.model.Magma.AttributeDto;
@@ -37,8 +40,10 @@ import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.obiba.opal.web.magma.ViewResourceImpl.checkValuesPermissions;
 import static org.obiba.opal.web.magma.ViewResourceImpl.ensureDerivationPermitted;
 import static org.obiba.opal.web.magma.ViewResourceImpl.referencesOf;
 import static org.obiba.opal.web.magma.ViewResourceImpl.sameDerivation;
@@ -303,6 +308,86 @@ public class ViewDerivationTest {
     } catch(ForbiddenException e) {
       verify(viewManager, never()).addView(anyString(), any(ValueView.class), anyString(), any(org.obiba.magma.views.support.VariableOperationContext.class));
     }
+  }
+
+  @Test
+  public void test_create_view_with_visible_values_needs_source_values() throws Exception {
+    Subject subject = secured();
+    ValueTable source = mock(ValueTable.class);
+    Datasource sources = datasource("ds");
+    when(source.getName()).thenReturn("T");
+    when(source.getDatasource()).thenReturn(sources);
+    when(sources.getValueTable("T")).thenReturn(source);
+    MagmaEngine.get().addDatasource(sources);
+    MagmaEngine.get().addDatasource(datasource("mine"));
+    // no script: the view has all the variables of its source, with their values
+    ViewDto all = base().setExtension(JavaScriptViewDto.view, JavaScriptViewDto.getDefaultInstance()).build();
+
+    // the values of the view are not visible either
+    assertThat(createView(all)).isEqualTo(201);
+
+    // as given by the permissions on the whole datasource
+    when(subject.isPermitted("rest:/datasource/mine/table/v/valueSet:GET")).thenReturn(true);
+    assertThat(createView(all)).isEqualTo(403);
+    // the entities would be visible
+    assertThat(createView(list(variable("x")))).isEqualTo(403);
+
+    when(subject.isPermitted("rest:/datasource/ds/table/T/valueSet:GET")).thenReturn(true);
+    assertThat(createView(all)).isEqualTo(201);
+  }
+
+  @Test
+  public void test_create_resource_view_with_visible_values_needs_resource_edit() {
+    Subject subject = secured();
+    assertThat(checkValuesPermissions("mine", "v", resource(true))).isTrue();
+    when(subject.isPermitted("rest:/datasource/mine/table/v/valueSet:GET")).thenReturn(true);
+    assertThat(checkValuesPermissions("mine", "v", resource(true))).isFalse();
+    when(subject.isPermitted("rest:/project/ds/resource/res:PUT")).thenReturn(true);
+    assertThat(checkValuesPermissions("mine", "v", resource(true))).isTrue();
+  }
+
+  @Test
+  public void test_rename_to_a_name_with_visible_values_needs_source_values() {
+    Subject subject = secured();
+    Datasource mine = datasource("mine");
+    ValueTable view = mock(ValueTable.class);
+    when(view.getDatasource()).thenReturn(mine);
+    when(view.getName()).thenReturn("v");
+    when(subject.isPermitted("rest:/datasource/mine/table/w/valueSet:GET")).thenReturn(true);
+
+    assertThat(checkValuesPermissions(view, list())).isTrue();
+    assertThat(checkValuesPermissions(view, list().toBuilder().setName("w").build())).isFalse();
+    when(subject.isPermitted("rest:/datasource/ds/table/T/valueSet:GET")).thenReturn(true);
+    assertThat(checkValuesPermissions(view, list().toBuilder().setName("w").build())).isTrue();
+  }
+
+  /**
+   * Create the view in the "mine" datasource, and check that it is saved only when permitted.
+   */
+  private static int createView(ViewDto view) throws Exception {
+    ViewManager viewManager = mock(ViewManager.class);
+    ValueViewDtoExtension extension = mock(ValueViewDtoExtension.class);
+    when(extension.isExtensionOf(view)).thenReturn(true);
+    ViewDtos viewDtos = new ViewDtos();
+    viewDtos.setExtensions(java.util.List.of(extension));
+    UriInfo uriInfo = mock(UriInfo.class);
+    when(uriInfo.getBaseUri()).thenReturn(new java.net.URI("http://localhost:8080/ws"));
+
+    DatasourceResource resource = new DatasourceResource();
+    resource.setName("mine");
+    resource.setViewManager(viewManager);
+    resource.setViewDtos(viewDtos);
+    resource.setIndexManagerConfigService(mock(IndexManagerConfigurationService.class));
+    int status = resource.createView(view, uriInfo, null).getStatus();
+    verify(viewManager, times(status == 201 ? 1 : 0)).addView(anyString(), any(ValueView.class), anyString(),
+        any(org.obiba.magma.views.support.VariableOperationContext.class));
+    return status;
+  }
+
+  private static Datasource datasource(String name) {
+    Datasource datasource = mock(Datasource.class);
+    when(datasource.getName()).thenReturn(name);
+    return datasource;
   }
 
   private static void inject(Object target, String field, Object value) throws Exception {
