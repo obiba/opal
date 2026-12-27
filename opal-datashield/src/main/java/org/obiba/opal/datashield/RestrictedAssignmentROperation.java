@@ -9,6 +9,7 @@
  */
 package org.obiba.opal.datashield;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Preconditions;
 import org.obiba.datashield.r.expr.ParseException;
 import org.slf4j.MDC;
@@ -30,7 +31,7 @@ public class RestrictedAssignmentROperation extends AbstractRestrictedRScriptROp
     super.doWithConnection();
     setResult(null);
     String script = restrictedScript();
-    String escapedSymbol = symbol.replace("'", "\\'");
+    String escapedSymbol = RUtils.normalizeLabel(symbol);
     evaluate(() -> setResult(eval(String.format("is.null(base::assign('%s', value={%s}))", escapedSymbol, script))));
   }
 

@@ -52,7 +52,7 @@ public final class ROperations {
 
       @Override
       protected void doWithConnection() {
-        String escapedSymbol = name.replace("'", "\\'");
+        String escapedSymbol = RUtils.normalizeLabel(name);
         String format = env == null ? "is.null(base::assign('%s', value={%s}))" : "is.null(base::assign('%s', value={%s}, envir=%s))";
         eval(String.format(format, escapedSymbol, script, env));
         if (lock) {

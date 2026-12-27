@@ -48,12 +48,12 @@ public class ResourceAssignROperation extends AbstractROperation {
       if (requiredPackages != null && !requiredPackages.isEmpty())
         requiredPackages.forEach(this::loadPackage);
       String script = String.format("resourcer::newResourceClient(resourcer::newResource(name='%s', url='%s', identity=%s, secret=%s, format=%s))",
-          resource.getName().replaceAll("'", "\\\\'"),
-          resource.toURI().toString().replaceAll("'", "\\\\'"),
-          credentials.getIdentity() == null ? "NULL" : "'" + credentials.getIdentity().replaceAll("'", "\\\\'") + "'",
-          credentials.getSecret() == null ? "NULL" : "'" + credentials.getSecret().replaceAll("'", "\\\\'") + "'",
-          resource.getFormat() == null ? "NULL" : "'" + resource.getFormat().replaceAll("'", "\\\\'") + "'");
-      String escapedSymbol = symbol.replace("'", "\\'");
+          RUtils.normalizeLabel(resource.getName()),
+          RUtils.normalizeLabel(resource.toURI().toString()),
+          credentials.getIdentity() == null ? "NULL" : "'" + RUtils.normalizeLabel(credentials.getIdentity()) + "'",
+          credentials.getSecret() == null ? "NULL" : "'" + RUtils.normalizeLabel(credentials.getSecret()) + "'",
+          resource.getFormat() == null ? "NULL" : "'" + RUtils.normalizeLabel(resource.getFormat()) + "'");
+      String escapedSymbol = RUtils.normalizeLabel(symbol);
       eval(String.format("is.null(base::assign('%s', %s))", escapedSymbol, script), RSerialize.NATIVE);
     } catch (URISyntaxException e) {
       throw new RRuntimeException(e);

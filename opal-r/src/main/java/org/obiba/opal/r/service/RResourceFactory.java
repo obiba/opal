@@ -10,6 +10,7 @@
 
 package org.obiba.opal.r.service;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.collect.Lists;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.Value;
@@ -90,7 +91,7 @@ class RResourceFactory implements ResourceProvidersService.ResourceFactory {
         context.eval("js", script);
         String varName = provider.replaceAll("\\.", "_");
         // escape single quotes in resName
-        String resName = name.replaceAll("'", "\\\\'");
+        String resName = RUtils.normalizeLabel(name);
         Value rsrc = context.eval("js", String.format("JSON.stringify(%s.asResource('%s', '%s', %s, %s))", varName, getName(), resName,
             parameters == null ? "undefined" : parameters.toString(),
             credentials == null ? "undefined" : credentials.toString()));

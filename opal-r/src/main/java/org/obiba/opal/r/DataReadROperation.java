@@ -9,6 +9,7 @@
  */
 package org.obiba.opal.r;
 
+import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import org.obiba.opal.spi.r.AbstractROperation;
@@ -31,7 +32,7 @@ public class DataReadROperation extends AbstractROperation {
     SPSS("haven::read_spss", "sav", "zsav", "por") {
       @Override
       public String getCommand(DataReadROperation op) {
-        return String.format("%s('%s', user_na = TRUE)", command, op.source);
+        return String.format("%s('%s', user_na = TRUE)", command, RUtils.normalizeLabel(op.source));
       }
     },
 
@@ -48,8 +49,8 @@ public class DataReadROperation extends AbstractROperation {
 
     public String getCommand(DataReadROperation op) {
       return Strings.isNullOrEmpty(op.categorySource) ?
-          String.format("%s('%s')", command, op.source) :
-          String.format("%s('%s', '%s')", command, op.source, op.categorySource);
+          String.format("%s('%s')", command, RUtils.normalizeLabel(op.source)) :
+          String.format("%s('%s', '%s')", command, RUtils.normalizeLabel(op.source), RUtils.normalizeLabel(op.categorySource));
     }
 
     public static ReadCmd forPath(String path) {
@@ -84,7 +85,7 @@ public class DataReadROperation extends AbstractROperation {
     eval("library(haven)", false);
     ensurePackage("tibble");
     eval("library(tibble)", false);
-    String escapedSymbol = symbol.replace("'", "\\'");
+    String escapedSymbol = RUtils.normalizeLabel(symbol);
     eval(String.format("is.null(base::assign('%s', %s))", escapedSymbol, readCmd.getCommand(this)), false);
   }
 

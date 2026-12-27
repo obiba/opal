@@ -36,7 +36,7 @@ public class ResourceTibbleAssignROperation extends AbstractROperation {
       ensurePackage("dplyr");
       ensurePackage("moments"); // needed for descriptive stats
       String script = String.format("resourcer::as.resource.tbl(%s)", clientSymbol);
-      String escapedSymbol = symbol.replace("'", "\\'");
+      String escapedSymbol = RUtils.normalizeLabel(symbol);
       eval(String.format("is.null(base::assign('%s', %s))", escapedSymbol, script), RSerialize.NATIVE);
     } catch (Exception e) {
       throw new RRuntimeException(e);

@@ -12,6 +12,7 @@ package org.obiba.opal.spi.r.datasource.magma;
 
 import org.obiba.magma.Value;
 import org.obiba.magma.support.VariableEntityBean;
+import org.obiba.opal.spi.r.RUtils;
 
 import jakarta.validation.constraints.NotNull;
 import java.text.NumberFormat;
@@ -37,7 +38,8 @@ public class RVariableEntity extends VariableEntityBean {
   RVariableEntity(@NotNull String entityType, @NotNull String entityIdentifier, boolean numeric) {
     super(entityType, normalizeId(entityIdentifier));
     this.rEntityIdentifier = entityIdentifier;
-    this.numeric = numeric;
+    // the identifier may come from a request: only a number can be inserted unquoted in R code
+    this.numeric = numeric && RUtils.isLiteral(entityIdentifier);
   }
 
   public String getRIdentifier() {

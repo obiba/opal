@@ -86,7 +86,7 @@ public class RValueTable extends AbstractValueTable implements TibbleTable {
   //
 
   private void checkIsTibble() {
-    boolean isTibble = executeLogical(String.format("is.tibble(`%s`)", getSymbol()));
+    boolean isTibble = executeLogical(String.format("is.tibble(`%s`)", RUtils.normalizeName(getSymbol())));
     if (!isTibble) {
       throw new IllegalArgumentException(getSymbol() + " is not a tibble.");
     }
@@ -103,10 +103,10 @@ public class RValueTable extends AbstractValueTable implements TibbleTable {
             "type <- `%s` %%>%% select(%s) %%>%% head(10) %%>%% pull() %%>%% tibble::type_sum() ;" +
             "list(name=%s, class=klass, type=type, attributes=attrs)" +
             "})",
-        getSymbol(), lambdaParam,
-        getSymbol(), lambdaParam,
-        getSymbol(), lambdaParam,
-        getSymbol(), lambdaParam,
+        RUtils.normalizeName(getSymbol()), lambdaParam,
+        RUtils.normalizeName(getSymbol()), lambdaParam,
+        RUtils.normalizeName(getSymbol()), lambdaParam,
+        RUtils.normalizeName(getSymbol()), lambdaParam,
         lambdaParam));
     List<RServerResult> columns = columnDescs.asList();
     try {
