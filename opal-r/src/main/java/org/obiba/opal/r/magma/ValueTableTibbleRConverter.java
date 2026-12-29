@@ -10,6 +10,7 @@
 
 package org.obiba.opal.r.magma;
 
+import org.obiba.opal.spi.r.RRuntimeException;
 import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Stopwatch;
 import com.google.common.collect.Sets;
@@ -81,11 +82,13 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
 
       DatasourceCopier.Builder copier = magmaAssignROperation.getDataExportService().newCopier(ds);
       try {
+        // nothing is read back from a table without entities: do not leave the previous value of the symbol
+        magmaAssignROperation.doEval(String.format("base::is.null(base::assign('%s', NULL))", RUtils.normalizeLabel(getSymbol())));
         magmaAssignROperation.getDataExportService().exportTablesToDatasource(null,
             Sets.newHashSet(table), ds, copier, false, null);
-        magmaAssignROperation.doEval(String.format("if (!exists('%s')) assign('%s', NULL)", RUtils.normalizeLabel(getSymbol()), RUtils.normalizeLabel(getSymbol())));
       } catch (InterruptedException e) {
-        log.error("Interrupted while assigning table to R", e);
+        Thread.currentThread().interrupt();
+        throw new RRuntimeException(e);
       } finally {
         Disposables.silentlyDispose(ds);
       }
@@ -105,7 +108,8 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
   }
 
   private String getTableRCacheKey(ValueTable table) {
-    String parametersKey = magmaAssignROperation.getIdColumnName() + "-" +
+    // the leading number is the version of the cache: change it to ignore the files written by the previous versions
+    String parametersKey = "2-" + magmaAssignROperation.getIdColumnName() + "-" +
         magmaAssignROperation.withMissings() +  "-" +
         magmaAssignROperation.getIdentifiersMapping();
     try {
