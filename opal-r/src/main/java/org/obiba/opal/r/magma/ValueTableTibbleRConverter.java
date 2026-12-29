@@ -20,6 +20,7 @@ import org.obiba.magma.support.Disposables;
 import org.obiba.magma.support.Initialisables;
 import org.obiba.opal.r.datasource.RAssignDatasourceFactory;
 import org.obiba.opal.r.service.RCacheHelper;
+import org.obiba.opal.spi.r.RUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,9 +62,8 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
       log.info("Assign table '{}' from R cache: {}", table.getName(), cacheKey);
       try (InputStream is = rCacheHelper.newRDSInputStream(cacheKey)) {
         magmaAssignROperation.doWriteFile(rdsFileName, is);
-        String escapedSymbol = getSymbol().replace("'", "\\'");
-        magmaAssignROperation.doEval(String.format("is.null(base::assign('%s', readRDS('%s')))", escapedSymbol, rdsFileName));
-        magmaAssignROperation.doEval(String.format("base::unlink('%s')", rdsFileName));
+        magmaAssignROperation.doEval(String.format("is.null(base::assign(%s, readRDS(%s)))", RUtils.toRString(getSymbol()), RUtils.toRString(rdsFileName)));
+        magmaAssignROperation.doEval(String.format("base::unlink(%s)", RUtils.toRString(rdsFileName)));
         assigned = true;
       } catch (IOException e) {
          log.warn("Failed at reinstating table R cache: {}", cacheKey, e);
@@ -82,7 +82,7 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
       try {
         magmaAssignROperation.getDataExportService().exportTablesToDatasource(null,
             Sets.newHashSet(table), ds, copier, false, null);
-        magmaAssignROperation.doEval(String.format("if (!exists('%s')) assign('%s', NULL)", getSymbol(), getSymbol()));
+        magmaAssignROperation.doEval(String.format("if (!exists(%s)) assign(%s, NULL)", RUtils.toRString(getSymbol()), RUtils.toRString(getSymbol())));
       } catch (InterruptedException e) {
         log.error("Interrupted while assigning table to R", e);
       } finally {
@@ -91,9 +91,9 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
 
       if (!rCacheHelper.hasCache(cacheKey)) {
         try {
-          magmaAssignROperation.doEval(String.format("saveRDS(`%s`, '%s')", getSymbol(), rdsFileName));
+          magmaAssignROperation.doEval(String.format("saveRDS(%s, %s)", RUtils.toRName(getSymbol()), RUtils.toRString(rdsFileName)));
           magmaAssignROperation.doReadFile(rdsFileName, rCacheHelper.newRDSOutputStream(cacheKey));
-          magmaAssignROperation.doEval(String.format("base::unlink('%s')", rdsFileName));
+          magmaAssignROperation.doEval(String.format("base::unlink(%s)", RUtils.toRString(rdsFileName)));
         } catch (Exception e) {
           log.warn("Table R cache failure", e);
           rCacheHelper.evictCache(cacheKey);
