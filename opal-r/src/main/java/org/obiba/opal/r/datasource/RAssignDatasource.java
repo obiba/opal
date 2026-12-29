@@ -399,8 +399,9 @@ public class RAssignDatasource extends CsvDatasource {
         String value;
         if (variable.getValueType().isNumeric()) {
           // a number is written as it is, anything else is not a value of the variable
-          String number = "[-+]?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?";
-          if (!cat.getName().matches(isInteger ? number : number + "|[-+]?Inf|NA|NaN")) {
+          String integer = "[-+]?\\d+(\\.0*)?([eE]\\+?\\d+)?";
+          String decimal = "[-+]?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?|[-+]?Inf|NA|NaN";
+          if (!cat.getName().matches(isInteger ? integer : decimal)) {
             log.warn("Variable {}: category {} is not a number, it is ignored", variable.getName(), cat.getName());
             continue;
           }
