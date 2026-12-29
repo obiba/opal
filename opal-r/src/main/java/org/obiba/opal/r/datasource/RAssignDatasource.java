@@ -399,9 +399,9 @@ public class RAssignDatasource extends CsvDatasource {
         String label = normalize(getLabel(cat));
         String value;
         if (variable.getValueType().isNumeric())
-          value = cat.getName();
+          value = cat.getName().trim(); // blanks around a number or a logical are not significant
         else if (BooleanType.get().equals(variable.getValueType()))
-          value = cat.getName().toUpperCase();
+          value = cat.getName().trim().toUpperCase();
         else
           value = "'" + normalize(cat.getName()) + "'";
         boolean isInteger = IntegerType.get().equals(variable.getValueType());

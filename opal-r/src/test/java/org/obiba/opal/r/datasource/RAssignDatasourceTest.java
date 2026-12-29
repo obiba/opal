@@ -64,6 +64,11 @@ public class RAssignDatasourceTest {
         .contains("'opal.unit' = 'e\\\\\\'f'");
   }
 
+  @Test
+  public void test_blanks_around_numeric_categories_are_ignored() throws Exception {
+    assertThat(attributes(variable("v", IntegerType.get(), " 1", "2 "))).contains("=1L, ").contains("=2L)\n");
+  }
+
   private Variable.Builder variable(String name, ValueType type, String... categories) {
     Variable.Builder builder = Variable.Builder.newVariable(name, type, "Participant");
     for (String category : categories) builder.addCategory(Category.Builder.newCategory(category).build());
