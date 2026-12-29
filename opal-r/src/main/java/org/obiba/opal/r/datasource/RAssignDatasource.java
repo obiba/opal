@@ -395,19 +395,20 @@ public class RAssignDatasource extends CsvDatasource {
       List<String> labelledCat = Lists.newArrayList();
       for (Category cat : categories) {
         String label = RUtils.toRString(getLabel(cat));
+        String name = cat.getName().trim(); // blanks around a number or a logical are not significant
         boolean isInteger = IntegerType.get().equals(variable.getValueType());
         String value;
         if (variable.getValueType().isNumeric()) {
           // a number is written as it is, anything else is not a value of the variable
           String integer = "[-+]?\\d+(\\.0*)?([eE]\\+?\\d+)?";
           String decimal = "[-+]?(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?|[-+]?Inf|NA|NaN";
-          if (!cat.getName().matches(isInteger ? integer : decimal)) {
+          if (!name.matches(isInteger ? integer : decimal)) {
             log.warn("Variable {}: category {} is not a number, it is ignored", variable.getName(), cat.getName());
             continue;
           }
-          value = cat.getName();
+          value = name;
         } else if (BooleanType.get().equals(variable.getValueType())) {
-          value = cat.getName().toUpperCase();
+          value = name.toUpperCase();
           if (value.equals("T")) value = "TRUE";
           if (value.equals("F")) value = "FALSE";
           if (!value.equals("TRUE") && !value.equals("FALSE")) {

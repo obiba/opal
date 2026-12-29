@@ -21,6 +21,7 @@ import org.obiba.opal.r.service.RServerSession;
 import org.obiba.opal.spi.r.ROperation;
 import org.obiba.opal.spi.r.RScriptROperation;
 import org.obiba.opal.spi.r.RSerialize;
+import org.obiba.opal.spi.r.RUtils;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.core.MediaType;
@@ -110,8 +111,7 @@ public abstract class AbstractRSymbolResourceImpl implements RSymbolResource {
 
   @Override
   public Response putRScript(UriInfo uri, String script, boolean async) throws Exception {
-    String escapedSymbol = name.replace("'", "\\'");
-    RScriptROperation rop = new RScriptROperation(String.format("is.null(base::assign('%s', %s))", escapedSymbol, script));
+    RScriptROperation rop = new RScriptROperation(String.format("is.null(base::assign(%s, %s))", RUtils.toRString(name), script));
     rop.setIgnoreResult(true);
     return assignSymbol(uri, rop, async);
   }
@@ -141,8 +141,7 @@ public abstract class AbstractRSymbolResourceImpl implements RSymbolResource {
   @Override
   public Response rm() {
     try {
-      String escapedName = name.replace("`", "``");
-      rSession.execute(new RScriptROperation("base::rm(`" + escapedName + "`)"));
+      rSession.execute(new RScriptROperation("base::rm(" + RUtils.toRName(name) + ")"));
       rSession.execute(new RScriptROperation("base::gc()"));
     } catch (Exception e) {
       // ignore
