@@ -26,4 +26,38 @@ public class RUtilsTest {
     assertThat(RUtils.normalizeLabel("Total BMD (g\\c)")).isEqualTo("Total BMD (g\\\\c)");
     assertThat(RUtils.normalizeLabel("I don't know\\nI'm not sure")).isEqualTo("I don\\'t know\\\\nI\\'m not sure");
   }
+
+  @Test
+  public void test_to_r_string() {
+    assertThat(RUtils.toRString("id")).isEqualTo("'id'");
+    assertThat(RUtils.toRString("Année de naissance")).isEqualTo("'Année de naissance'");
+    assertThat(RUtils.toRString("I don't know")).isEqualTo("'I don\\'t know'");
+    assertThat(RUtils.toRString("Total BMD (g\\c)")).isEqualTo("'Total BMD (g\\\\c)'");
+    assertThat(RUtils.toRString("a\\")).isEqualTo("'a\\\\'");
+    assertThat(RUtils.toRString("a\\'b")).isEqualTo("'a\\\\\\'b'");
+    assertThat(RUtils.toRString("a\"b`c")).isEqualTo("'a\"b`c'");
+    assertThat(RUtils.toRString("line 1\nline 2\r\n\tend")).isEqualTo("'line 1\\nline 2\\r\\n\\tend'");
+    assertThat(RUtils.toRString("")).isEqualTo("''");
+    assertThat(RUtils.toRString("a\u202eb")).isEqualTo("'a\\u202eb'");
+  }
+
+  @Test
+  public void test_to_r_name() {
+    assertThat(RUtils.toRName("D")).isEqualTo("`D`");
+    assertThat(RUtils.toRName("my table")).isEqualTo("`my table`");
+    assertThat(RUtils.toRName("a`b")).isEqualTo("`a\\`b`");
+    assertThat(RUtils.toRName("a\\b")).isEqualTo("`a\\\\b`");
+    assertThat(RUtils.toRName("a'b")).isEqualTo("`a'b`");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void test_to_r_string_nul() {
+    RUtils.toRString("a\u0000b");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void test_to_r_name_direction_mark() {
+    RUtils.toRName("a\u202eb");
+  }
+
 }
