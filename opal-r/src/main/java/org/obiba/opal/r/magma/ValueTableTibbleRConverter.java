@@ -11,7 +11,6 @@
 package org.obiba.opal.r.magma;
 
 import org.obiba.opal.spi.r.RRuntimeException;
-import org.obiba.opal.spi.r.RUtils;
 import com.google.common.base.Stopwatch;
 import com.google.common.collect.Sets;
 import org.obiba.magma.Datasource;
@@ -22,6 +21,7 @@ import org.obiba.magma.support.Disposables;
 import org.obiba.magma.support.Initialisables;
 import org.obiba.opal.r.datasource.RAssignDatasourceFactory;
 import org.obiba.opal.r.service.RCacheHelper;
+import org.obiba.opal.spi.r.RUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,9 +63,8 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
       log.info("Assign table '{}' from R cache: {}", table.getName(), cacheKey);
       try (InputStream is = rCacheHelper.newRDSInputStream(cacheKey)) {
         magmaAssignROperation.doWriteFile(rdsFileName, is);
-        String escapedSymbol = RUtils.normalizeLabel(getSymbol());
-        magmaAssignROperation.doEval(String.format("is.null(base::assign('%s', readRDS('%s')))", escapedSymbol, RUtils.normalizeLabel(rdsFileName)));
-        magmaAssignROperation.doEval(String.format("base::unlink('%s')", RUtils.normalizeLabel(rdsFileName)));
+        magmaAssignROperation.doEval(String.format("is.null(base::assign(%s, readRDS(%s)))", RUtils.toRString(getSymbol()), RUtils.toRString(rdsFileName)));
+        magmaAssignROperation.doEval(String.format("base::unlink(%s)", RUtils.toRString(rdsFileName)));
         assigned = true;
       } catch (IOException e) {
          log.warn("Failed at reinstating table R cache: {}", cacheKey, e);
@@ -83,7 +82,7 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
       DatasourceCopier.Builder copier = magmaAssignROperation.getDataExportService().newCopier(ds);
       try {
         // nothing is read back from a table without entities: do not leave the previous value of the symbol
-        magmaAssignROperation.doEval(String.format("base::is.null(base::assign('%s', NULL))", RUtils.normalizeLabel(getSymbol())));
+        magmaAssignROperation.doEval(String.format("base::is.null(base::assign(%s, NULL))", RUtils.toRString(getSymbol())));
         magmaAssignROperation.getDataExportService().exportTablesToDatasource(null,
             Sets.newHashSet(table), ds, copier, false, null);
       } catch (InterruptedException e) {
@@ -95,9 +94,9 @@ class ValueTableTibbleRConverter extends AbstractMagmaRConverter {
 
       if (!rCacheHelper.hasCache(cacheKey)) {
         try {
-          magmaAssignROperation.doEval(String.format("saveRDS(`%s`, '%s')", RUtils.normalizeName(getSymbol()), RUtils.normalizeLabel(rdsFileName)));
+          magmaAssignROperation.doEval(String.format("saveRDS(%s, %s)", RUtils.toRName(getSymbol()), RUtils.toRString(rdsFileName)));
           magmaAssignROperation.doReadFile(rdsFileName, rCacheHelper.newRDSOutputStream(cacheKey));
-          magmaAssignROperation.doEval(String.format("base::unlink('%s')", RUtils.normalizeLabel(rdsFileName)));
+          magmaAssignROperation.doEval(String.format("base::unlink(%s)", RUtils.toRString(rdsFileName)));
         } catch (Exception e) {
           log.warn("Table R cache failure", e);
           rCacheHelper.evictCache(cacheKey);

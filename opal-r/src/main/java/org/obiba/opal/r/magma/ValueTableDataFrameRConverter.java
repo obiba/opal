@@ -10,8 +10,8 @@
 
 package org.obiba.opal.r.magma;
 
-import org.obiba.opal.spi.r.RUtils;
 import org.obiba.opal.spi.r.RRuntimeException;
+import org.obiba.opal.spi.r.RUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
@@ -56,8 +56,8 @@ class ValueTableDataFrameRConverter extends ValueTableTibbleRConverter {
   @Override
   public void doAssign(String symbol, String path) {
     super.doAssign(symbol, path);
-    String escapedSymbol = RUtils.normalizeLabel(getSymbol());
-    String escapedSymbolBack = RUtils.normalizeName(symbol);
+    String symbolString = RUtils.toRString(getSymbol());
+    String symbolName = RUtils.toRName(symbol);
 
     if (withFactors) {
       try (InputStream is = new ClassPathResource(WITH_FACTORS_SCRIPT).getInputStream();) {
@@ -66,8 +66,8 @@ class ValueTableDataFrameRConverter extends ValueTableTibbleRConverter {
         throw new RRuntimeException(e);
       }
       magmaAssignROperation.doEval(String.format("base::source('%s')", WITH_FACTORS_SCRIPT));
-      magmaAssignROperation.doEval(String.format("base::is.null(base::assign('%s', %s(`%s`, as.data.frame=%s)))",
-          escapedSymbol, WITH_FACTORS_FUNC, escapedSymbolBack, useTibble ? "FALSE" : "TRUE"));
+      magmaAssignROperation.doEval(String.format("base::is.null(base::assign(%s, %s(%s, as.data.frame=%s)))",
+          symbolString, WITH_FACTORS_FUNC, symbolName, useTibble ? "FALSE" : "TRUE"));
       // cleaning
       magmaAssignROperation.doEval(String.format("base::rm(%s)", WITH_FACTORS_FUNC));
       magmaAssignROperation.doEval(String.format("base::unlink('%s')", WITH_FACTORS_SCRIPT));
@@ -78,16 +78,16 @@ class ValueTableDataFrameRConverter extends ValueTableTibbleRConverter {
         throw new RRuntimeException(e);
       }
       magmaAssignROperation.doEval(String.format("base::source('%s')", AS_DF_NO_FACTORS_SCRIPT));
-      magmaAssignROperation.doEval(String.format("base::is.null(base::assign('%s', %s(`%s`)))",
-          escapedSymbol, AS_DF_NO_FACTORS_FUNC, escapedSymbolBack));
+      magmaAssignROperation.doEval(String.format("base::is.null(base::assign(%s, %s(%s)))",
+          symbolString, AS_DF_NO_FACTORS_FUNC, symbolName));
       // cleaning
       magmaAssignROperation.doEval(String.format("base::rm(%s)", AS_DF_NO_FACTORS_FUNC));
       magmaAssignROperation.doEval(String.format("base::unlink('%s')", AS_DF_NO_FACTORS_SCRIPT));
     }
     if (!useTibble && !withIdColumn()) {
-      String escapedIdColumnName = RUtils.normalizeLabel(getIdColumnName());
-      magmaAssignROperation.doEval(String.format("rownames(`%s`) <- `%s`[['%s']]", escapedSymbolBack, escapedSymbolBack, escapedIdColumnName));
-      magmaAssignROperation.doEval(String.format("`%s`['%s'] <- NULL", escapedSymbolBack, escapedIdColumnName));
+      String idColumnString = RUtils.toRString(getIdColumnName());
+      magmaAssignROperation.doEval(String.format("rownames(%s) <- %s[[%s]]", symbolName, symbolName, idColumnString));
+      magmaAssignROperation.doEval(String.format("%s[%s] <- NULL", symbolName, idColumnString));
     }
   }
 

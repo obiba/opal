@@ -66,7 +66,7 @@ public class MagmaAssignROperation extends AbstractROperation {
   }
 
   public MagmaAssignROperation(@NotNull String symbol, @NotNull ValueTable valueTable, @NotNull DataExportService dataExportService, RCacheHelper rCacheHelper, String idColumnName, RClass rClass) {
-    this.symbol = symbol;
+    this.symbol = checkName(symbol);
     this.path = "";
     this.valueTable = valueTable;
     this.variableFilter = "";
@@ -74,7 +74,7 @@ public class MagmaAssignROperation extends AbstractROperation {
     this.identifiersMapping = "";
     this.identifiersTableService = null;
     this.dataExportService = dataExportService;
-    this.idColumnName = idColumnName;
+    this.idColumnName = checkName(idColumnName);
     this.rClass = rClass;
     this.rCacheHelper = rCacheHelper;
   }
@@ -84,17 +84,26 @@ public class MagmaAssignROperation extends AbstractROperation {
                                @NotNull IdentifiersTableService identifiersTableService,
                                @NotNull DataExportService dataExportService,
                                @NotNull RCacheHelper rCacheHelper) {
-    this.symbol = symbol;
+    this.symbol = checkName(symbol);
     this.path = path;
     this.valueTable = null;
     this.variableFilter = variableFilter;
     this.withMissings = withMissings;
     this.identifiersMapping = identifiersMapping;
-    this.idColumnName = idColumnName;
+    this.idColumnName = checkName(idColumnName);
     this.identifiersTableService = identifiersTableService;
     this.dataExportService = dataExportService;
     this.rClass = path.contains(":") ? RClass.VECTOR : RClass.VECTOR.equals(rClass) ? RClass.DATA_FRAME : rClass;
     this.rCacheHelper = rCacheHelper;
+  }
+
+  /**
+   * A symbol or a column name cannot have control characters (line breaks, tabs...) or text direction marks.
+   */
+  private static String checkName(String name) {
+    if (name != null && name.chars().anyMatch(c -> Character.isISOControl(c) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069)))
+      throw new IllegalArgumentException("Not a valid name: control characters and text direction marks are not allowed");
+    return name;
   }
 
   @Override

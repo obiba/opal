@@ -101,4 +101,35 @@ public class RUtils {
   public static boolean isLiteral(String value) {
     return LITERAL.matcher(value).matches();
   }
+
+  /**
+   * Write a text as a single-quoted R string, to be included in R code.
+   */
+  public static String toRString(String text) {
+    return quote(text, '\'');
+  }
+
+  /**
+   * Write a name between backticks, to be included in R code.
+   */
+  public static String toRName(String name) {
+    return quote(name, '`');
+  }
+
+  private static String quote(String text, char quote) {
+    StringBuilder sb = new StringBuilder().append(quote);
+    for (char c : String.valueOf(text).toCharArray()) {
+      if (c == 0) throw new IllegalArgumentException("A text with a NUL character cannot be written in R code");
+      // R does not read text direction marks as they are: in a string they are written as an escape
+      if ((c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069')) {
+        if (quote == '`') throw new IllegalArgumentException("A name with a text direction mark cannot be written in R code");
+        sb.append(String.format("\\u%04x", (int) c));
+      } else if (c == '\\' || c == quote) sb.append('\\').append(c);
+      else if (c == '\n') sb.append("\\n");
+      else if (c == '\r') sb.append("\\r");
+      else if (c == '\t') sb.append("\\t");
+      else sb.append(c);
+    }
+    return sb.append(quote).toString();
+  }
 }
