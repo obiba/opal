@@ -11,6 +11,8 @@
 package org.obiba.opal.datashield.cfg;
 
 import org.apache.shiro.crypto.hash.Sha512Hash;
+import org.obiba.datashield.core.DSOption;
+import org.obiba.datashield.core.impl.DefaultDSOption;
 import org.obiba.opal.core.cfg.OpalConfigurationService;
 import org.obiba.opal.web.datashield.support.DataShieldROptionsScriptBuilder;
 import org.slf4j.Logger;
@@ -19,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /**
@@ -29,6 +33,8 @@ import java.util.stream.Collectors;
 public class DataShieldROptionsService {
 
   private static final Logger log = LoggerFactory.getLogger(DataShieldROptionsService.class);
+
+  private static final String DEFAULT_PREFIX = "default.";
 
   private final OpalConfigurationService configurationService;
 
@@ -50,11 +56,22 @@ public class DataShieldROptionsService {
    * The option values are R expressions. They are evaluated from the base namespace, so that a symbol assigned by the
    * user ('T' for instance) cannot stand for the base one. What is not in base is still found, as the global
    * environment and the attached packages come next in the lookup.
+   * <p>
+   * An option 'x' takes precedence over 'default.x' in the DataSHIELD packages: when the profile only has the default,
+   * 'x' is unset, otherwise setting it would be enough to override the profile.
    */
   public String getScript(DataShieldProfile profile) {
-    String options = profile.hasOptions()
-        ? DataShieldROptionsScriptBuilder.newBuilder().setROptions(profile.getOptions()).build() + "; "
-        : "";
+    List<DSOption> rOptions = new ArrayList<>();
+    for (DSOption option : profile.getOptions()) {
+      rOptions.add(option);
+      if (option.getName().startsWith(DEFAULT_PREFIX)) {
+        String override = option.getName().substring(DEFAULT_PREFIX.length());
+        if (!override.isEmpty() && !profile.hasOption(override)) rOptions.add(new DefaultDSOption(override, "NULL"));
+      }
+    }
+    String options = rOptions.isEmpty()
+        ? ""
+        : DataShieldROptionsScriptBuilder.newBuilder().setROptions(rOptions).build() + "; ";
     return String.format("base::evalq({%soptions('datashield.seed' = %s); TRUE}, envir = base::.BaseNamespaceEnv)", options, getSeed());
   }
 

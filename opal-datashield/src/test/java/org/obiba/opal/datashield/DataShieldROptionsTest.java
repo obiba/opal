@@ -86,6 +86,19 @@ public class DataShieldROptionsTest {
   }
 
   @Test
+  public void overrideOfADefaultIsUnsetWhenNotInTheProfile() {
+    profile.addOrUpdateOption("default.nfilter.subset", "3");
+    assertThat(service.getScript(profile)).contains("default.nfilter.subset=3,nfilter.subset=NULL");
+  }
+
+  @Test
+  public void overrideOfADefaultIsKeptWhenInTheProfile() {
+    profile.addOrUpdateOption("default.nfilter.subset", "3");
+    profile.addOrUpdateOption("nfilter.subset", "10");
+    assertThat(service.getScript(profile)).contains("nfilter.subset=10").doesNotContain("NULL");
+  }
+
+  @Test
   public void optionsAreSetBeforeEachAggregate() throws Exception {
     DataShieldContext context = context(DSMethodType.AGGREGATE);
     new RestrictedRScriptROperation("c(1)", context, RSerialize.RAW).doWithConnection(connection);
