@@ -69,11 +69,9 @@ done < <(find "${OPAL_HOME}/plugins/" -type d -name lib | grep -v ".archive")
 
 [ -e "$OPAL_HOME/logs" ] || mkdir "$OPAL_HOME/logs"
 
-JAVA_DEBUG=-agentlib:jdwp=transport=dt_socket,server=y,address=8000,suspend=n
-
 #echo "CLASSPATH=$CLASSPATH"
 
-# Add $JAVA_DEBUG to this line to enable remote JVM debugging (for developers)
+# JAVA_DEBUG is not set by default: export it to enable remote JVM debugging (for developers, see 'make debug')
 APP_OPTS="${JAVA_OPTS} ${JAVA_DEBUG} -cp $CLASSPATH -DOPAL_HOME=${OPAL_HOME} -DOPAL_DIST=${OPAL_DIST} -DOPAL_LOG=${OPAL_LOG} -Dpolyglot.log.file=${OPAL_LOG}/polyglot.log -Dpolyglot.engine.WarnInterpreterOnly=false"
 $JAVA $APP_OPTS  org.obiba.opal.server.OpalServer --upgrade || exit 1
 exec $JAVA $APP_OPTS org.obiba.opal.server.OpalServer
