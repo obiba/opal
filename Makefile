@@ -6,6 +6,7 @@ magma_version=6.2-SNAPSHOT
 commons_version=5.2-SNAPSHOT
 java_opts="-Xms1G -Xmx4G -XX:+UseG1GC"
 #java_opts="-Xms1G -Xmx4G"
+java_debug=-agentlib:jdwp=transport=dt_socket,server=y,address=localhost:8000,suspend=n
 
 projects=$(CURDIR)/..
 opal_project=$(CURDIR)
@@ -76,7 +77,6 @@ server:
 run:
 	export OPAL_HOME=${opal_home} && \
 	export JAVA_OPTS=${java_opts} && \
-	sed -i 's/^java $$JAVA_OPTS $$JAVA_DEBUG/java $$JAVA_OPTS/g' ${opal_project}/opal-server/target/opal-server-${version}/bin/opal && \
 	${opal_project}/opal-server/target/opal-server-${version}/bin/opal
 
 #
@@ -85,8 +85,7 @@ run:
 debug:
 	export OPAL_HOME=${opal_home} && \
 	export JAVA_OPTS=${java_opts} && \
-	sed -i 's/^java $$JAVA_OPTS $$JAVA_DEBUG/java $$JAVA_OPTS/g' ${opal_project}/opal-server/target/opal-server-${version}/bin/opal && \
-	sed -i 's/^java $$JAVA_OPTS/java $$JAVA_OPTS $$JAVA_DEBUG/g' ${opal_project}/opal-server/target/opal-server-${version}/bin/opal && \
+	export JAVA_DEBUG=${java_debug} && \
 	${opal_project}/opal-server/target/opal-server-${version}/bin/opal
 
 #
