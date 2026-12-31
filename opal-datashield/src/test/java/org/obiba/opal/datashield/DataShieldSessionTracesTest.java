@@ -151,7 +151,7 @@ public class DataShieldSessionTracesTest {
    */
   @Test
   public void test_a_straggler_of_an_untraced_session_is_ended_by_the_reaper() {
-    DataShieldTracer.begin(new DataShieldContext(null, "never-opened", "default", "v2", Map.of()),
+    DataShieldTracer.begin(new DataShieldContext(null, "never-opened", "default", "v2", "", Map.of()),
         DataShieldLog.Action.AGGREGATE, null, "meanDS(D$age)");
 
     DataShieldSessionTraces.retain(Set.of());
@@ -266,7 +266,7 @@ public class DataShieldSessionTracesTest {
    */
   @Test
   public void test_an_operation_of_an_unknown_session_is_its_own_trace() {
-    DataShieldTracer.begin(new DataShieldContext(null, "never-opened", "default", "v2", Map.of()),
+    DataShieldTracer.begin(new DataShieldContext(null, "never-opened", "default", "v2", "", Map.of()),
         DataShieldLog.Action.AGGREGATE, null, "meanDS(D$age)").evaluate("dsBase::meanDS(D$age)", () -> null);
 
     assertThat(byName().get("datashield.aggregate").getParentSpanId()).isEqualTo("0000000000000000");
@@ -451,7 +451,7 @@ public class DataShieldSessionTracesTest {
   }
 
   private DataShieldContext context() {
-    return new DataShieldContext(null, RID, "default", "v2", Map.of());
+    return new DataShieldContext(null, RID, "default", "v2", "", Map.of());
   }
 
   private List<SpanContext> attachAuditAppender() {

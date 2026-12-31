@@ -30,10 +30,13 @@ import org.obiba.magma.MagmaEngine;
 import org.obiba.magma.NoSuchValueTableException;
 import org.obiba.magma.support.StaticDatasource;
 import org.obiba.magma.support.StaticValueTable;
+import org.obiba.opal.core.cfg.OpalConfiguration;
+import org.obiba.opal.core.cfg.OpalConfigurationService;
 import org.obiba.opal.core.service.NoSuchResourceReferenceException;
 import org.obiba.opal.core.service.ResourceReferenceService;
 import org.obiba.opal.datashield.cfg.DataShieldProfile;
 import org.obiba.opal.datashield.cfg.DataShieldProfileService;
+import org.obiba.opal.datashield.cfg.DataShieldROptionsService;
 import org.obiba.opal.datashield.cfg.RestrictedROperation;
 import org.obiba.opal.r.StringAssignROperation;
 import org.obiba.opal.r.service.RServerSession;
@@ -87,15 +90,23 @@ public class DataShieldRestrictedAssignmentTest {
     // the constructor only stores its collaborators; none of them is needed to resolve the parser version
     DataShieldProfileService profileService = new DataShieldProfileService(null, null, null, null);
 
+    OpalConfiguration configuration = mock(OpalConfiguration.class);
+    when(configuration.getSecretKey()).thenReturn("secret");
+    OpalConfigurationService configurationService = mock(OpalConfigurationService.class);
+    when(configurationService.getOpalConfiguration()).thenReturn(configuration);
+    DataShieldROptionsService optionsService = new DataShieldROptionsService(configurationService, 1);
+
     symbolResource = new DataShieldSymbolResourceImpl();
     symbolResource.setName("x");
     symbolResource.setRServerSession(session);
     inject(symbolResource, "datashieldProfileService", profileService);
+    inject(symbolResource, "datashieldROptionsService", optionsService);
     symbolResource.setResourceReferenceService(resourceReferenceService);
 
     sessionResource = new DataShieldSessionResourceImpl();
     sessionResource.setRServerSession(session);
     inject(sessionResource, "datashieldProfileService", profileService);
+    inject(sessionResource, "datashieldROptionsService", optionsService);
   }
 
   @Test

@@ -21,6 +21,7 @@ import org.obiba.opal.datashield.RestrictedAssignmentROperation;
 import org.obiba.opal.datashield.RestrictedRScriptROperation;
 import org.obiba.opal.datashield.cfg.DataShieldProfile;
 import org.obiba.opal.datashield.cfg.DataShieldProfileService;
+import org.obiba.opal.datashield.cfg.DataShieldROptionsService;
 import org.obiba.opal.r.service.RCacheHelper;
 import org.obiba.opal.r.service.RServerSession;
 import org.obiba.opal.spi.r.ROperationWithResult;
@@ -50,6 +51,9 @@ public class DataShieldSessionResourceImpl extends AbstractRSessionResource impl
 
   @Autowired
   private DataShieldProfileService datashieldProfileService;
+
+  @Autowired
+  private DataShieldROptionsService datashieldROptionsService;
 
   @Autowired
   private ApplicationContext applicationContext;
@@ -147,6 +151,7 @@ public class DataShieldSessionResourceImpl extends AbstractRSessionResource impl
         rSession.getId(),
         profile.getName(),
         datashieldProfileService.getRParserVersionOrDefault(profile),
+        datashieldROptionsService.getScript(profile),
         MDC.getCopyOfContextMap());
   }
 

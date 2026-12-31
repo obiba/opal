@@ -49,6 +49,7 @@ public abstract class AbstractRestrictedRScriptROperation extends AbstractROpera
     Preconditions.checkArgument(script != null, "script cannot be null");
     Preconditions.checkArgument(context.getEnvironment() != null, "environment cannot be null");
     Preconditions.checkArgument(context.getRParserVersion() != null, "R parser version cannot be null");
+    Preconditions.checkArgument(context.getROptionsScript() != null, "R options script cannot be null");
 
     this.script = script;
     this.context = context;
@@ -86,7 +87,8 @@ public abstract class AbstractRestrictedRScriptROperation extends AbstractROpera
 
   /**
    * Runs the evaluation of the restricted script as the last step of the operation's trace, with the
-   * audit records around it anchored on the operation.
+   * audit records around it anchored on the operation. The R options of the session are set again right
+   * before, in case a previous evaluation changed them; when that fails, the script is not evaluated.
    */
   protected void evaluate(Runnable evaluation) {
     String restricted = restrictedScript();
@@ -94,7 +96,10 @@ public abstract class AbstractRestrictedRScriptROperation extends AbstractROpera
       beforeLog(restricted);
       DataShieldLog.userDebugLog(context, action, "evaluating '{}'", restricted);
       try {
-        trace.evaluate(restricted, evaluation);
+        trace.evaluate(restricted, () -> {
+          new DataShieldROptionsROperation(context.getROptionsScript()).doWithConnection(getConnection());
+          evaluation.run();
+        });
         beforeLog(restricted);
         DataShieldLog.userLog(context, action, "evaluated '{}'", restricted);
       } catch (Throwable e) {

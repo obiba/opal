@@ -25,15 +25,19 @@ public class DataShieldContext {
 
   private final String rParserVersion;
 
+  private final String rOptionsScript;
+
   private final Map<String, String> contextMap;
 
   private final Context traceContext;
 
-  public DataShieldContext(DSEnvironment environment, String rid, String profile, String rParserVersion, Map<String, String> contextMap) {
+  public DataShieldContext(DSEnvironment environment, String rid, String profile, String rParserVersion, String rOptionsScript,
+      Map<String, String> contextMap) {
     this.environment = environment;
     this.rid = rid;
     this.profile = profile;
     this.rParserVersion = rParserVersion;
+    this.rOptionsScript = rOptionsScript;
     // MDC.getCopyOfContextMap() is null when nothing was put yet: never let that reach the log
     this.contextMap = contextMap == null ? Map.of() : contextMap;
     // Looked up by session id rather than taken from the current context: the operations of a
@@ -56,6 +60,13 @@ public class DataShieldContext {
 
   public String getRParserVersion() {
     return rParserVersion;
+  }
+
+  /**
+   * The R script that sets the options of the session, see {@link org.obiba.opal.datashield.cfg.DataShieldROptionsService}.
+   */
+  public String getROptionsScript() {
+    return rOptionsScript;
   }
 
   public Map<String, String> getContextMap() {
