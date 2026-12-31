@@ -185,7 +185,7 @@ public class DataShieldMetricsTest {
   }
 
   private DataShieldContext context() {
-    return new DataShieldContext(null, "rsession-42", "default", "v2", Map.of());
+    return new DataShieldContext(null, "rsession-42", "default", "v2", "", Map.of());
   }
 
   private MetricData metric(String name) {

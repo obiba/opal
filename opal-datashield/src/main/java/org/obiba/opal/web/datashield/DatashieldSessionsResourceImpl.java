@@ -10,29 +10,24 @@
 package org.obiba.opal.web.datashield;
 
 import org.apache.shiro.SecurityUtils;
-import org.apache.shiro.crypto.hash.Sha512Hash;
-import org.obiba.opal.core.cfg.OpalConfigurationService;
 import org.obiba.opal.datashield.DataShieldLog;
 import org.obiba.opal.datashield.DataShieldContexts;
 import org.obiba.opal.datashield.DataShieldMetrics;
+import org.obiba.opal.datashield.DataShieldROptionsROperation;
 import org.obiba.opal.datashield.DataShieldSessionTraces;
 import org.obiba.opal.datashield.DataShieldTracer;
 import org.obiba.opal.datashield.cfg.DataShieldProfile;
 import org.obiba.opal.datashield.cfg.DataShieldProfileService;
+import org.obiba.opal.datashield.cfg.DataShieldROptionsService;
 import org.obiba.opal.r.service.RContextInitiator;
 import org.obiba.opal.r.service.RQuotaService;
 import org.obiba.opal.r.service.RQuotaUsage;
 import org.obiba.opal.r.service.RServerProfile;
 import org.obiba.opal.r.service.RServerSession;
-import org.obiba.opal.spi.r.RScriptROperation;
-import org.obiba.opal.web.datashield.support.DataShieldROptionsScriptBuilder;
 import org.obiba.opal.web.model.OpalR;
 import org.obiba.opal.web.r.RSessionsResourceImpl;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -52,21 +47,16 @@ import java.util.stream.Collectors;
 @Transactional
 public class DatashieldSessionsResourceImpl extends RSessionsResourceImpl {
 
-  private static final Logger log = LoggerFactory.getLogger(DatashieldSessionsResourceImpl.class);
-
   static final String DS_CONTEXT = DataShieldContexts.DATASHIELD;
 
   @Autowired
-  private OpalConfigurationService configurationService;
+  private DataShieldROptionsService datashieldROptionsService;
 
   @Autowired
   private DataShieldProfileService datashieldProfileService;
 
   @Autowired
   private RQuotaService rQuotaService;
-
-  @Value("${org.obiba.opal.security.password.nbHashIterations}")
-  private int nbHashIterations;
 
   @Override
   public List<OpalR.RSessionDto> getRSessions() {
@@ -155,31 +145,7 @@ public class DatashieldSessionsResourceImpl extends RSessionsResourceImpl {
 
   @Override
   protected RContextInitiator withInitiator() {
-    return session -> {
-      DataShieldProfile profile = (DataShieldProfile) session.getProfile();
-      if (profile.hasOptions()) {
-        session.execute(
-            new RScriptROperation(DataShieldROptionsScriptBuilder.newBuilder().setROptions(profile.getOptions()).build()));
-      }
-      session.execute(new RScriptROperation(String.format("options('datashield.seed' = %s)", getSeed())));
-    };
-  }
-
-  /**
-   * Large seed value, should be smaller than R maximum integer value: .Machine$integer.max.
-   *
-   * @return
-   */
-  private long getSeed() {
-    String seed = hashPassword(configurationService.getOpalConfiguration().getSecretKey())
-        .chars().mapToObj(c -> String.format("%s", c)).collect(Collectors.joining()).substring(0, 9);
-    long lseed = Long.parseLong(seed) * 2;
-    log.info("datashield.seed = {}", lseed);
-    return lseed;
-  }
-
-  private String hashPassword(String password) {
-    return new Sha512Hash(password, configurationService.getOpalConfiguration().getSecretKey(), nbHashIterations)
-        .toString();
+    return session -> session.execute(
+        new DataShieldROptionsROperation(datashieldROptionsService.getScript((DataShieldProfile) session.getProfile())));
   }
 }

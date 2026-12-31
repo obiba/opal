@@ -27,6 +27,7 @@ import org.obiba.opal.datashield.DataShieldTracer;
 import org.obiba.opal.datashield.RestrictedAssignmentROperation;
 import org.obiba.opal.datashield.cfg.DataShieldProfile;
 import org.obiba.opal.datashield.cfg.DataShieldProfileService;
+import org.obiba.opal.datashield.cfg.DataShieldROptionsService;
 import org.obiba.opal.datashield.cfg.RestrictedROperation;
 import org.obiba.opal.r.magma.MagmaAssignROperation;
 import org.obiba.opal.r.service.RServerSession;
@@ -53,6 +54,9 @@ public class DataShieldSymbolResourceImpl extends AbstractRSymbolResourceImpl im
 
   @Autowired
   private DataShieldProfileService datashieldProfileService;
+
+  @Autowired
+  private DataShieldROptionsService datashieldROptionsService;
 
   @Value("#{new Boolean('${datashield.useTibble}')}")
   private boolean useTibble;
@@ -224,6 +228,7 @@ public class DataShieldSymbolResourceImpl extends AbstractRSymbolResourceImpl im
         getRServerSession().getId(),
         profile.getName(),
         datashieldProfileService.getRParserVersionOrDefault(profile),
+        datashieldROptionsService.getScript(profile),
         MDC.getCopyOfContextMap());
   }
 
